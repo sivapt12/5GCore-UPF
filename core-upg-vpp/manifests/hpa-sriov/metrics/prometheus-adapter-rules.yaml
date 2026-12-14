@@ -1,0 +1,55 @@
+# Helm values for prometheus-community/prometheus-adapter.
+#   helm upgrade --install prometheus-adapter prometheus-community/prometheus-adapter \
+#     -n monitoring -f prometheus-adapter-rules.yaml
+#
+# Series sources (all scraped over eth0):
+#   _if_*                  vpp_prometheus_export sidecar (:9103), labels thread/interface
+#   upf_active_sessions    upf_ctl_api.py (:8080)
+#   sriov_vf_*             sriov-network-metrics-exporter DaemonSet (:9808), VF counters
+#                          read from the PF, labelled with the consuming pod/namespace
+# ASSUMPTION: vpp_prometheus_export (VPP 22.10) names combined counters
+# <path>_packets with "/" -> "_" (/if/rx -> _if_rx_packets). Verify with
+# `curl <pod>:9103/metrics` on the target build and adjust seriesQuery.
+prometheus:
+  url: http://prometheus-server.monitoring.svc
+  port: 80
+metricsRelistInterval: 30s
+rules:
+  default: false
+  custom:
+    - seriesQuery: '_if_rx_packets{namespace!="",pod!=""}'
+      resources:
+        overrides:
+          namespace: {resource: namespace}
+          pod: {resource: pod}
+      name:
+        matches: "^_if_rx_packets$"
+        as: "upf_rx_packets_per_second"
+      metricsQuery: 'sum(rate(<<.Series>>{<<.LabelMatchers>>}[1m])) by (<<.GroupBy>>)'
+    - seriesQuery: '_if_rx_miss_packets{namespace!="",pod!=""}'
+      resources:
+        overrides:
+          namespace: {resource: namespace}
+          pod: {resource: pod}
+      name:
+        matches: "^_if_rx_miss_packets$"
+        as: "upf_rx_miss_per_second"
+      metricsQuery: 'sum(rate(<<.Series>>{<<.LabelMatchers>>}[1m])) by (<<.GroupBy>>)'
+    - seriesQuery: 'upf_active_sessions{namespace!="",pod!=""}'
+      resources:
+        overrides:
+          namespace: {resource: namespace}
+          pod: {resource: pod}
+      name:
+        as: "upf_active_sessions"
+      metricsQuery: 'sum(<<.Series>>{<<.LabelMatchers>>}) by (<<.GroupBy>>)'
+    # Hardware view from the PF: works even if VPP's own stats are wedged.
+    - seriesQuery: 'sriov_vf_rx_packets{namespace!="",pod!=""}'
+      resources:
+        overrides:
+          namespace: {resource: namespace}
+          pod: {resource: pod}
+      name:
+        matches: "^sriov_vf_rx_packets$"
+        as: "sriov_vf_rx_packets_per_second"
+      metricsQuery: 'sum(rate(<<.Series>>{<<.LabelMatchers>>}[1m])) by (<<.GroupBy>>)'

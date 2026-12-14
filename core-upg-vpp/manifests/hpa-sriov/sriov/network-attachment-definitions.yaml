@@ -1,0 +1,48 @@
+# Equivalent NADs for clusters that keep the standalone SR-IOV device plugin
+# (manifests/sriovdp-daemonset.yaml) instead of the operator. Same as
+# manifests/sriov-crd.yaml, placed in the UPF namespace with trust/spoofchk
+# set (needed for VPP promiscuous mode on n3/n6 with mlx5).
+apiVersion: k8s.cni.cncf.io/v1
+kind: NetworkAttachmentDefinition
+metadata:
+  name: sriov-n3-net
+  namespace: upf
+  annotations:
+    k8s.v1.cni.cncf.io/resourceName: intel.com/mlx_vf_n3_dpdk
+spec:
+  config: |
+    {
+      "cniVersion": "0.3.1",
+      "name": "sriov-n3-net",
+      "type": "sriov",
+      "spoofchk": "off",
+      "trust": "on",
+      "ipam": {
+        "type": "host-local",
+        "subnet": "10.56.217.0/24",
+        "routes": [{"dst": "0.0.0.0/0"}],
+        "gateway": "10.56.217.1"
+      }
+    }
+---
+apiVersion: k8s.cni.cncf.io/v1
+kind: NetworkAttachmentDefinition
+metadata:
+  name: sriov-n6-net
+  namespace: upf
+  annotations:
+    k8s.v1.cni.cncf.io/resourceName: intel.com/mlx_vf_n6_dpdk
+spec:
+  config: |
+    {
+      "cniVersion": "0.3.1",
+      "name": "sriov-n6-net",
+      "type": "sriov",
+      "spoofchk": "off",
+      "trust": "on",
+      "ipam": {
+        "type": "host-local",
+        "subnet": "10.56.218.0/24",
+        "gateway": "10.56.218.1"
+      }
+    }

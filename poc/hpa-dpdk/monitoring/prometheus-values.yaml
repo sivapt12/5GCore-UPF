@@ -1,0 +1,24 @@
+# prometheus-community/prometheus: server only, fast scrape for the demo.
+# The chart's default "kubernetes-pods" job scrapes pods annotated with
+# prometheus.io/scrape and attaches `namespace` and `pod` labels, which is
+# what Prometheus Adapter maps onto Kubernetes objects.
+alertmanager:
+  enabled: false
+prometheus-pushgateway:
+  enabled: false
+prometheus-node-exporter:
+  enabled: false
+kube-state-metrics:
+  enabled: false
+server:
+  global:
+    scrape_interval: 5s
+    scrape_timeout: 4s
+    evaluation_interval: 5s
+  retention: 1d
+  persistentVolume:
+    enabled: false
+  resources:
+    requests:
+      cpu: 200m
+      memory: 512Mi

@@ -1,0 +1,225 @@
+# HPA-ready UPF Deployment. Differences from manifests/upf_deployment.yaml:
+#   - VPP self-starts via upf_entrypoint.sh (no kubectl-exec launcher), so
+#     replicas created by the HPA come up without external orchestration
+#   - readiness gated on EAL / VF bind / mempool / workers (upf_ready.sh)
+#   - preStop drains through the control API on eth0, upstream
+#     deregistration runs from drain.d hooks, long grace period
+#   - metrics on eth0: control API (sessions) + VPP stats exporter (PPS)
+# Requires an image built from this repo after this change (the lifecycle
+# scripts live in /5gupf/scripts/k8s-lifecycle).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: upf
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: upf-hpa
+  namespace: upf
+  labels:
+    app: upf-hpa
+spec:
+  # Owned by the HPA (upf-hpa.yaml); only the initial size.
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      # Surge needs a spare VF pair + CPUs + hugepages per surged pod.
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: upf-hpa
+  template:
+    metadata:
+      labels:
+        app: upf-hpa
+      annotations:
+        k8s.v1.cni.cncf.io/networks: |
+          [
+            { "name": "sriov-n3-net", "interface": "n3-net" },
+            { "name": "sriov-n6-net", "interface": "n6-net" }
+          ]
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: /metrics
+    spec:
+      nodeSelector:
+        node-role.kubernetes.io/upf: ""
+      # > UPF_DRAIN_TIMEOUT (600) + VPP shutdown. PDU sessions are long-lived;
+      # sessions still present at the deadline are dropped, so size this
+      # against the SMF's session release / relocation behaviour.
+      terminationGracePeriodSeconds: 720
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    app: upf-hpa
+      containers:
+        - name: upf-dp
+          image: amdepyc/upg-vpp:upg-vpp-ubuntu2204-v1.7
+          imagePullPolicy: IfNotPresent
+          command: ["/5gupf/scripts/k8s-lifecycle/upf_entrypoint.sh"]
+          securityContext:
+            privileged: true
+            capabilities:
+              add: ["ALL"]
+          env:
+            - name: POD_UID
+              valueFrom:
+                fieldRef:
+                  apiVersion: v1
+                  fieldPath: metadata.uid
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            # Device plugin injects PCIDEVICE_<RESOURCE> with the VF PCI address.
+            # With the SR-IOV operator the default prefix is openshift.io unless
+            # the operator is deployed with resourcePrefix=intel.com.
+            - name: UPF_N3_RESOURCE
+              value: intel.com/mlx_vf_n3_dpdk
+            - name: UPF_N6_RESOURCE
+              value: intel.com/mlx_vf_n6_dpdk
+            - name: UPF_PMD_MGMT
+              value: "off"
+            - name: UPF_DRAIN_TIMEOUT
+              value: "600"
+            - name: UPF_CTL_PORT
+              value: "8080"
+          resources:
+            requests:
+              memory: "8Gi"
+              cpu: "16"
+              hugepages-1Gi: "4Gi"
+              power.amdepyc.com/performance: "16"
+              intel.com/mlx_vf_n3_dpdk: "1"
+              intel.com/mlx_vf_n6_dpdk: "1"
+            limits:
+              memory: "8Gi"
+              cpu: "16"
+              hugepages-1Gi: "4Gi"
+              power.amdepyc.com/performance: "16"
+              intel.com/mlx_vf_n3_dpdk: "1"
+              intel.com/mlx_vf_n6_dpdk: "1"
+          ports:
+            - name: ctl
+              containerPort: 8080
+            - name: pfcp
+              containerPort: 8805
+              protocol: UDP
+          startupProbe:
+            exec:
+              command: ["/5gupf/scripts/k8s-lifecycle/upf_ready.sh"]
+            periodSeconds: 5
+            timeoutSeconds: 20
+            failureThreshold: 60
+          readinessProbe:
+            exec:
+              command: ["/5gupf/scripts/k8s-lifecycle/upf_ready.sh"]
+            periodSeconds: 5
+            timeoutSeconds: 20
+            failureThreshold: 1
+            successThreshold: 2
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "vppctl -s /run/vpp/cli.sock show version >/dev/null"]
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              exec:
+                command: ["/5gupf/scripts/k8s-lifecycle/upf_prestop_drain.sh"]
+          volumeMounts:
+            - name: pci-drivers
+              mountPath: /sys/bus/pci/drivers
+            - name: system-node
+              mountPath: /sys/devices/system/node
+            - name: hugepages-sys
+              mountPath: /sys/kernel/mm/hugepages
+            - name: hugepages
+              mountPath: /dev/hugepages
+            - name: vfio
+              mountPath: /dev/vfio
+            - name: pods-run
+              mountPath: /run/vpp
+              subPathExpr: $(POD_UID)
+        # VPP stats segment -> Prometheus (interface PPS, rx-miss, vector rate).
+        - name: vpp-exporter
+          image: amdepyc/upg-vpp:upg-vpp-ubuntu2204-v1.7
+          imagePullPolicy: IfNotPresent
+          command:
+            - vpp_prometheus_export
+            - port
+            - "9103"
+            - socket-name
+            - /run/vpp/stats.sock
+            - /if/rx
+            - /if/tx
+            - /if/rx-miss
+            - /if/drops
+            - /sys/vector_rate_per_worker
+          env:
+            - name: POD_UID
+              valueFrom:
+                fieldRef:
+                  apiVersion: v1
+                  fieldPath: metadata.uid
+          ports:
+            - name: vpp-metrics
+              containerPort: 9103
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          lifecycle:
+            # Keep exporting PPS while upf-dp drains; ends with the drain.
+            preStop:
+              exec:
+                command: ["sh", "-c", "for i in $(seq 1 700); do [ -f /run/vpp/drained ] && exit 0; sleep 1; done"]
+          volumeMounts:
+            - name: pods-run
+              mountPath: /run/vpp
+              subPathExpr: $(POD_UID)
+      volumes:
+        - name: pods-run
+          hostPath:
+            path: /var/run/pods
+            type: DirectoryOrCreate
+        - name: pci-drivers
+          hostPath:
+            path: /sys/bus/pci/drivers
+        - name: hugepages-sys
+          hostPath:
+            path: /sys/kernel/mm/hugepages
+        - name: hugepages
+          emptyDir:
+            medium: HugePages-1Gi
+        - name: system-node
+          hostPath:
+            path: /sys/devices/system/node
+        - name: vfio
+          hostPath:
+            path: /dev/vfio
+---
+# Protects capacity during node drains/evictions. HPA scale-in is not an
+# eviction and is governed by the HPA behavior + preStop drain instead.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: upf-hpa
+  namespace: upf
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: upf-hpa

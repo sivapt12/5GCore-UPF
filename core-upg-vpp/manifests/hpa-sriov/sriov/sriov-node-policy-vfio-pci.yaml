@@ -1,0 +1,37 @@
+# vfio-pci variant of the UPF VF pool, for NICs whose DPDK PMD needs the VF
+# bound to vfio-pci (Intel E810 "ice"/iavf, X710 i40e, Broadcom bnxt).
+# Not for the repo's ConnectX NIC; see sriov-node-policy-mlx5.yaml.
+# PF names are placeholders: set them to the N3/N6 PFs of the UPF nodes.
+# Resource names match the intel_sriov_dpdk-style naming in
+# manifests/configMap.yaml.
+apiVersion: sriovnetwork.openshift.io/v1
+kind: SriovNetworkNodePolicy
+metadata:
+  name: upf-n3-vfio
+  namespace: sriov-network-operator
+spec:
+  resourceName: intel_vf_n3_dpdk
+  nodeSelector:
+    node-role.kubernetes.io/upf: ""
+  priority: 20
+  numVfs: 16
+  nicSelector:
+    vendor: "8086"
+    pfNames: ["ens1f0"]
+  deviceType: vfio-pci
+---
+apiVersion: sriovnetwork.openshift.io/v1
+kind: SriovNetworkNodePolicy
+metadata:
+  name: upf-n6-vfio
+  namespace: sriov-network-operator
+spec:
+  resourceName: intel_vf_n6_dpdk
+  nodeSelector:
+    node-role.kubernetes.io/upf: ""
+  priority: 20
+  numVfs: 16
+  nicSelector:
+    vendor: "8086"
+    pfNames: ["ens1f1"]
+  deviceType: vfio-pci

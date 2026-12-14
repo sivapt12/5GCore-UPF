@@ -1,0 +1,48 @@
+# SR-IOV Network Operator policies for this repo's NIC: Mellanox ConnectX
+# (VF 15b3:101e on PFs ens6f0np0 = N3, ens6f1np1 = N6; see
+# manifests/configMap.yaml). Replaces the hand-written sriovdp ConfigMap +
+# DaemonSet when the operator is used.
+#
+# deviceType is netdevice + isRdma, NOT vfio-pci: the DPDK mlx5 PMD is a
+# bifurcated driver that drives the VF through mlx5_core/ibverbs (VPP patch
+# 0003 skips UIO/VFIO binding for ConnectX for the same reason). Binding a
+# ConnectX VF to vfio-pci makes it unusable by DPDK. For vfio-pci NICs
+# (Intel E810/X710, Broadcom) use sriov-node-policy-vfio-pci.yaml instead.
+#
+# numVfs pre-provisions the VF pool at policy-apply time (node reboot/drain
+# by the operator), so scale-out never waits for VF creation. Each UPF pod
+# takes 1 N3 VF + 1 N6 VF; HPA maxReplicas must be <= total VFs per PF
+# across UPF nodes.
+apiVersion: sriovnetwork.openshift.io/v1
+kind: SriovNetworkNodePolicy
+metadata:
+  name: upf-n3-mlx5
+  namespace: sriov-network-operator
+spec:
+  resourceName: mlx_vf_n3_dpdk
+  nodeSelector:
+    node-role.kubernetes.io/upf: ""
+  priority: 10
+  numVfs: 16
+  nicSelector:
+    vendor: "15b3"
+    pfNames: ["ens6f0np0"]
+  deviceType: netdevice
+  isRdma: true
+---
+apiVersion: sriovnetwork.openshift.io/v1
+kind: SriovNetworkNodePolicy
+metadata:
+  name: upf-n6-mlx5
+  namespace: sriov-network-operator
+spec:
+  resourceName: mlx_vf_n6_dpdk
+  nodeSelector:
+    node-role.kubernetes.io/upf: ""
+  priority: 10
+  numVfs: 16
+  nicSelector:
+    vendor: "15b3"
+    pfNames: ["ens6f1np1"]
+  deviceType: netdevice
+  isRdma: true

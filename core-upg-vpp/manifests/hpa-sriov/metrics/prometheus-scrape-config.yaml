@@ -1,0 +1,35 @@
+# Helm values for prometheus-community/prometheus: the default
+# "kubernetes-pods" job scrapes the annotated control API port (8080);
+# this extra job scrapes the VPP stats exporter port of the same pods.
+# honor_labels keeps the pod/namespace labels that the SR-IOV metrics
+# exporter attaches to VF counters (the consuming UPF pod, not itself).
+server:
+  global:
+    scrape_interval: 15s
+extraScrapeConfigs: |
+  - job_name: upf-vpp-stats
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names: [upf]
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_container_port_name]
+        action: keep
+        regex: vpp-metrics
+      - source_labels: [__meta_kubernetes_namespace]
+        target_label: namespace
+      - source_labels: [__meta_kubernetes_pod_name]
+        target_label: pod
+  - job_name: sriov-metrics-exporter
+    honor_labels: true
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names: [monitoring]
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name]
+        action: keep
+        regex: sriov-metrics-exporter
+      - source_labels: [__meta_kubernetes_pod_container_port_name]
+        action: keep
+        regex: metrics

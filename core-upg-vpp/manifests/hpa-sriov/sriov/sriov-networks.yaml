@@ -1,0 +1,40 @@
+# SriovNetwork objects make the operator render the Multus
+# NetworkAttachmentDefinitions sriov-n3-net / sriov-n6-net in the UPF
+# namespace, with the same names, resources and subnets as
+# manifests/sriov-crd.yaml. eth0 stays on the cluster CNI (management:
+# control API, metrics, PFCP via the tap/N4 path); n3-net/n6-net are the
+# DPDK data plane ("net1"/"net2" in generic Multus terms).
+apiVersion: sriovnetwork.openshift.io/v1
+kind: SriovNetwork
+metadata:
+  name: sriov-n3-net
+  namespace: sriov-network-operator
+spec:
+  resourceName: mlx_vf_n3_dpdk
+  networkNamespace: upf
+  spoofChk: "off"
+  trust: "on"
+  ipam: |
+    {
+      "type": "host-local",
+      "subnet": "10.56.217.0/24",
+      "routes": [{"dst": "0.0.0.0/0"}],
+      "gateway": "10.56.217.1"
+    }
+---
+apiVersion: sriovnetwork.openshift.io/v1
+kind: SriovNetwork
+metadata:
+  name: sriov-n6-net
+  namespace: sriov-network-operator
+spec:
+  resourceName: mlx_vf_n6_dpdk
+  networkNamespace: upf
+  spoofChk: "off"
+  trust: "on"
+  ipam: |
+    {
+      "type": "host-local",
+      "subnet": "10.56.218.0/24",
+      "gateway": "10.56.218.1"
+    }

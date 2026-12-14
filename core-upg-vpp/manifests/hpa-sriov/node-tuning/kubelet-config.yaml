@@ -1,0 +1,34 @@
+# KubeletConfiguration excerpt for UPF worker nodes (merge into
+# /var/lib/kubelet/config.yaml). Not a cluster object: applied per node.
+#
+# Kernel command line (GRUB) pre-reserves 1G hugepages and isolates the PMD
+# cores before the kubelet starts, e.g. for a 2-socket EPYC with SMT:
+#   default_hugepagesz=1G hugepagesz=1G hugepages=32
+#   isolcpus=managed_irq,domain,8-63,72-127 nohz_full=8-63,72-127
+#   rcu_nocbs=8-63,72-127 irqaffinity=0-7,64-71
+#   iommu=pt amd_iommu=on
+# reservedSystemCPUs must be the complement of the isolated set so the
+# static CPU manager hands out only isolated cores to Guaranteed UPF pods.
+apiVersion: kubelet.config.k8s.io/v1beta1
+kind: KubeletConfiguration
+cpuManagerPolicy: static
+cpuManagerPolicyOptions:
+  full-pcpus-only: "true"
+cpuManagerReconcilePeriod: 5s
+reservedSystemCPUs: "0-7,64-71"
+topologyManagerPolicy: single-numa-node
+topologyManagerScope: pod
+memoryManagerPolicy: Static
+reservedMemory:
+  - numaNode: 0
+    limits:
+      memory: 2Gi
+  - numaNode: 1
+    limits:
+      memory: 2Gi
+systemReserved:
+  memory: 3Gi
+kubeReserved:
+  memory: 1Gi
+evictionHard:
+  memory.available: 100Mi

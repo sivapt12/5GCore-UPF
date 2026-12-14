@@ -1,0 +1,9 @@
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: hpa-dpdk
+networking:
+  # nftables mode avoids the xt_statistic iptables extension, which some
+  # cloud/VM kernels do not ship; it is also kube-proxy's forward path.
+  kubeProxyMode: nftables
+nodes:
+  - role: control-plane

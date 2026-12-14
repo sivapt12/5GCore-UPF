@@ -1,0 +1,43 @@
+# Alternative to upf-hpa.yaml + Prometheus Adapter: KEDA queries Prometheus
+# directly and creates/owns the HPA. Apply one or the other, not both.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: upf-hpa
+  namespace: upf
+spec:
+  scaleTargetRef:
+    name: upf-hpa
+  minReplicaCount: 2
+  maxReplicaCount: 14
+  pollingInterval: 15
+  cooldownPeriod: 300
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleUp:
+          stabilizationWindowSeconds: 0
+          policies:
+            - type: Pods
+              value: 2
+              periodSeconds: 60
+        scaleDown:
+          stabilizationWindowSeconds: 300
+          policies:
+            - type: Pods
+              value: 1
+              periodSeconds: 300
+  triggers:
+    # Total PPS across ready pods / per-pod target = desired replicas.
+    - type: prometheus
+      metricType: AverageValue
+      metadata:
+        serverAddress: http://prometheus-server.monitoring.svc
+        query: sum(rate(_if_rx_packets{namespace="upf",pod=~"upf-hpa-.*"}[1m]))
+        threshold: "8000000"
+    - type: prometheus
+      metricType: AverageValue
+      metadata:
+        serverAddress: http://prometheus-server.monitoring.svc
+        query: sum(upf_active_sessions{namespace="upf",pod=~"upf-hpa-.*"})
+        threshold: "800"

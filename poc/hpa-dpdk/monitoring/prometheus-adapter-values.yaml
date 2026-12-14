@@ -1,0 +1,49 @@
+# prometheus-community/prometheus-adapter: exposes pmd-app metrics on
+# custom.metrics.k8s.io for the autoscaling/v2 HPA.
+prometheus:
+  url: http://prometheus-server.monitoring.svc
+  port: 80
+metricsRelistInterval: 15s
+logLevel: 2
+rules:
+  default: false
+  custom:
+    # PPS per pod (sum over RX queues). This is the primary scaling signal.
+    - seriesQuery: 'pmd_rx_packets_total{namespace!="",pod!=""}'
+      resources:
+        overrides:
+          namespace: {resource: namespace}
+          pod: {resource: pod}
+      name:
+        matches: "^pmd_rx_packets_total$"
+        as: "pmd_rx_packets_per_second"
+      metricsQuery: 'sum(rate(<<.Series>>{<<.LabelMatchers>>}[30s])) by (<<.GroupBy>>)'
+    # Installed sessions per pod (UPF analogue: PFCP sessions / PDRs).
+    - seriesQuery: 'pmd_active_sessions{namespace!="",pod!=""}'
+      resources:
+        overrides:
+          namespace: {resource: namespace}
+          pod: {resource: pod}
+      name:
+        as: "pmd_active_sessions"
+      metricsQuery: 'sum(<<.Series>>{<<.LabelMatchers>>}) by (<<.GroupBy>>)'
+    # RX queue depth (ring occupancy analogue); exposed for dashboards or as
+    # an extra HPA metric, not used by the demo HPA because it is spiky.
+    - seriesQuery: 'pmd_rx_queue_bytes{namespace!="",pod!=""}'
+      resources:
+        overrides:
+          namespace: {resource: namespace}
+          pod: {resource: pod}
+      name:
+        as: "pmd_rx_queue_bytes"
+      metricsQuery: 'max(max_over_time(<<.Series>>{<<.LabelMatchers>>}[30s])) by (<<.GroupBy>>)'
+    # Empty-poll ratio: share of PMD polls that found nothing (1.0 = idle).
+    - seriesQuery: 'pmd_empty_polls_total{namespace!="",pod!=""}'
+      resources:
+        overrides:
+          namespace: {resource: namespace}
+          pod: {resource: pod}
+      name:
+        matches: "^pmd_empty_polls_total$"
+        as: "pmd_idle_poll_ratio"
+      metricsQuery: 'sum(rate(<<.Series>>{<<.LabelMatchers>>}[30s])) by (<<.GroupBy>>) / (sum(rate(<<.Series>>{<<.LabelMatchers>>}[30s])) by (<<.GroupBy>>) + sum(rate(pmd_busy_polls_total{<<.LabelMatchers>>}[30s])) by (<<.GroupBy>>))'
