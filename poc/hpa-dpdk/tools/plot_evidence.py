@@ -51,20 +51,36 @@ def short(pod):
 def main():
     run = sys.argv[1]
     m = marks(run)
-    fig, axes = plt.subplots(4, 1, figsize=(13, 13), sharex=True)
+    t_out = float(m.get("scale_out_threshold", 60))
+    t_in = float(m.get("scale_in_threshold", 1))
+    fig, axes = plt.subplots(6, 1, figsize=(13, 19), sharex=True)
     panels = [
-        ("cpu", "CPU (cores) per pod\nflat at the 0.5-core limit, load or no load", axes[0]),
-        ("pps", "RX packets/s per pod", axes[1]),
-        ("sessions", "active sessions per pod", axes[2]),
+        ("cpu", "cgroup CPU (cores) per pod\npolling: flat at the limit\ninterrupt (irq): follows load", axes[0], None),
+        ("util", "useful CPU utilisation %\nper pod (avg vCPU C0)", axes[1], (t_out, "scale-out: ANY pod > {:g}%")),
+        ("c0max", "max per-vCPU C0 % per pod\n(log scale)", axes[2], (t_in, "scale-in: ALL vCPUs < {:g}%")),
+        ("pps", "RX packets/s per pod", axes[3], None),
     ]
-    for name, title, ax in panels:
+    for name, title, ax, thr in panels:
         for pod, (ts, vs) in sorted(load(run, name).items()):
             ax.plot(ts, vs, label=short(pod), linewidth=1.4)
+        if thr:
+            ax.axhline(thr[0], color="black", linestyle="--", linewidth=1, label=thr[1].format(thr[0]))
         ax.set_ylabel(title, fontsize=9)
         ax.grid(alpha=0.3)
         ax.legend(fontsize=7, ncol=4, loc="upper right")
+    axes[2].set_yscale("symlog", linthresh=0.1)
+    axes[2].set_ylim(bottom=0)
 
-    ax = axes[3]
+    ax = axes[4]
+    for _, (ts, vs) in load(run, "signal").items():
+        ax.step(ts, vs, where="post", color="tab:red", linewidth=1.8, label="pmd_scaling_signal (HPA External, target 1)")
+    for _, (ts, vs) in load(run, "replicas").items():
+        ax.step(ts, vs, where="post", color="tab:blue", linewidth=1.4, linestyle="--", label="HPA desired replicas")
+    ax.set_ylabel("signal: >=1.15 out, 1 hold, 0 in\n/ desired replicas", fontsize=9)
+    ax.grid(alpha=0.3)
+    ax.legend(fontsize=8, loc="upper right")
+
+    ax = axes[5]
     for name, label, style in [("pods_testpmd", "testpmd pods (CPU HPA, 0 PPS)", "-."),
                                ("pods_ready", "ready pmd-app pods", "-"), ("pods_draining", "draining pmd-app pods", "--")]:
         for _, (ts, vs) in load(run, name).items():
@@ -83,8 +99,9 @@ def main():
 
     events = [
         ("t_part1_start", "part 1: CPU HPA on testpmd (0 PPS)"),
-        ("t_part2_start", "part 2: custom-metric HPA"),
-        ("t_load_on", "load on"),
+        ("t_part2_start", "part 2: max/all CPU-util HPA"),
+        ("t_hot_spot", "hot spot (1 pod)"),
+        ("t_spread", "spread"),
         ("t_load_drop", "load drop"),
     ]
     for i, (key, text) in enumerate(events):
@@ -96,8 +113,11 @@ def main():
     axes[-1].xaxis.set_major_formatter(mdates.DateFormatter("%H:%M", tz=timezone.utc))
     axes[-1].set_xlabel("time (UTC)")
     fig.suptitle(
-        "HPA for DPDK poll-mode apps (kind PoC): part1 CPU-HPA replicas at idle={} | part2 max={} final={} lost={} rejected={}".format(
-            m.get("part1_replicas_at_idle", "?"), m.get("part2_max_replicas", "?"), m.get("part2_final_replicas", "?"),
+        "HPA for DPDK poll-mode apps (kind PoC): part1 cgroup-CPU HPA replicas at idle={} | part2 idle={} "
+        "hot-spot avg/max util={}/{}% -> max={} final={} lost={} rejected={}".format(
+            m.get("part1_replicas_at_idle", "?"), m.get("part2_idle_replicas", "?"),
+            m.get("hot_spot_avg_util", "?"), m.get("hot_spot_max_util", "?"),
+            m.get("part2_max_replicas", "?"), m.get("part2_final_replicas", "?"),
             m.get("part2_lost_packets", "?"), m.get("part2_rejected_sessions", "?")),
         fontsize=10)
     fig.tight_layout()

@@ -3,8 +3,13 @@
 #   control API, long terminationGracePeriodSeconds, one "VF" per pod from a
 #   finite node pool (extended resource poc.dpdk.io/vf, patched onto the node
 #   by demo.sh to emulate a pre-provisioned SR-IOV VF pool).
-# In kind everything rides on eth0; production splits mgmt (eth0) from the
-# SR-IOV data plane (n3-net/n6-net), see core-upg-vpp/manifests/hpa-sriov/.
+# Two busy-polling worker threads per pod (= two pinned worker vCPUs in
+# production), each exporting its own C0 / useful-utilisation counters.
+# The HPA consumes the External metric pmd_scaling_signal (Prometheus rules in
+# monitoring/prometheus-values.yaml): scale out when ANY pod's CPU utilisation
+# > 60%, scale in only when C0 < 1% on EVERY vCPU of EVERY pod.
+# In kind everything rides on eth0; production uses a tap for N3 and ConnectX-7
+# SR-IOV VFs for N4/N6, see core-upg-vpp/manifests/hpa-sriov/.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -65,7 +70,7 @@ metadata:
   labels:
     app: pmd-app
 spec:
-  replicas: 1
+  replicas: 2
   strategy:
     type: RollingUpdate
     rollingUpdate:
@@ -93,7 +98,13 @@ spec:
           command: ["/usr/local/bin/pmd-app"]
           env:
             - name: WORKERS
-              value: "1"
+              value: "2"
+            - name: RX_MODE
+              value: polling
+            # Modelled per-packet processing cost (GTP-U decap + PDR/FAR
+            # lookup): makes useful utilisation proportional to load.
+            - name: WORK_PER_PACKET
+              value: 200us
             - name: EAL_INIT_DELAY
               value: "5s"
             - name: MEMPOOL_MB
@@ -119,11 +130,11 @@ spec:
               protocol: UDP
           resources:
             requests:
-              cpu: 500m
+              cpu: "1"
               memory: 256Mi
               poc.dpdk.io/vf: "1"
             limits:
-              cpu: 500m
+              cpu: "1"
               memory: 256Mi
               poc.dpdk.io/vf: "1"
           readinessProbe:
@@ -147,6 +158,12 @@ spec:
               exec:
                 command: ["/usr/local/bin/pmd-app", "drain", "--wait", "--timeout=120s"]
 ---
+# CPU-utilisation HPA with max/all semantics. HPA Pods metrics are averaged
+# across pods, so "any pod > 60%" and "all vCPUs of all pods < 1%" are
+# computed in Prometheus and delivered as one External metric:
+#   pmd_scaling_signal >= 1.15 -> desired = ceil(signal x ready pods) (+1 pod)
+#   pmd_scaling_signal == 0    -> desired = minReplicas (after the 300s window)
+#   pmd_scaling_signal == 1    -> hold (dead band between the two thresholds)
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
@@ -157,32 +174,35 @@ spec:
     apiVersion: apps/v1
     kind: Deployment
     name: pmd-app
-  minReplicas: 1
+  minReplicas: 2
   # = size of the node VF pool (poc.dpdk.io/vf capacity).
   maxReplicas: 4
   metrics:
-    - type: Pods
-      pods:
+    - type: External
+      external:
         metric:
-          name: pmd_rx_packets_per_second
+          name: pmd_scaling_signal
+          selector:
+            matchLabels:
+              app: pmd-app
         target:
-          type: AverageValue
-          averageValue: "800"
-    - type: Pods
-      pods:
-        metric:
-          name: pmd_active_sessions
-        target:
-          type: AverageValue
-          averageValue: "30"
+          type: Value
+          value: "1"
+    # Optional secondary signals (averaged across pods), e.g.:
+    # - type: Pods
+    #   pods:
+    #     metric: {name: pmd_rx_packets_per_second}
+    #     target: {type: AverageValue, averageValue: "4000"}
   behavior:
     scaleUp:
-      stabilizationWindowSeconds: 0
+      # A new pod takes ~10s to become Ready and only then attracts new
+      # sessions; adding one pod per 30s lets the signal settle in between.
+      stabilizationWindowSeconds: 15
       selectPolicy: Max
       policies:
         - type: Pods
-          value: 2
-          periodSeconds: 15
+          value: 1
+          periodSeconds: 30
     scaleDown:
       # demo.sh patches this when SCALE_DOWN_WINDOW is set (default 300).
       stabilizationWindowSeconds: 300

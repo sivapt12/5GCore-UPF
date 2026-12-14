@@ -1,0 +1,92 @@
+# Contrast for the resource-metric CPU HPA: the same app with interrupt-mode
+# RX (workers block in recv, like VPP "rx-mode interrupt"/adaptive), so cgroup
+# CPU follows load and a plain `type: Resource` CPU averageUtilization HPA is
+# meaningful. Not part of the steering set (app=pmd-app-irq) and no VF
+# request, so it does not compete with pmd-app for the VF pool.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pmd-app-irq
+  namespace: hpa-poc
+  labels:
+    app: pmd-app-irq
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: pmd-app-irq
+  template:
+    metadata:
+      labels:
+        app: pmd-app-irq
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: /metrics
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: pmd
+          image: poc/hpa-dpdk-app:dev
+          imagePullPolicy: IfNotPresent
+          command: ["/usr/local/bin/pmd-app"]
+          env:
+            - name: WORKERS
+              value: "2"
+            - name: RX_MODE
+              value: interrupt
+            - name: WORK_PER_PACKET
+              value: 200us
+            - name: EAL_INIT_DELAY
+              value: "2s"
+            - name: POD_DELETION_COST_SYNC
+              value: "false"
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+          ports:
+            - name: mgmt
+              containerPort: 8080
+            - name: data
+              containerPort: 2152
+              protocol: UDP
+          resources:
+            requests:
+              cpu: 250m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 256Mi
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: mgmt
+            periodSeconds: 2
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: pmd-app-irq-cpu
+  namespace: hpa-poc
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: pmd-app-irq
+  minReplicas: 1
+  maxReplicas: 2
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 60
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300

@@ -1,5 +1,6 @@
-# prometheus-community/prometheus-adapter: exposes pmd-app metrics on
-# custom.metrics.k8s.io for the autoscaling/v2 HPA.
+# prometheus-community/prometheus-adapter: exposes the scaling signal on
+# external.metrics.k8s.io (primary HPA input) and per-pod metrics on
+# custom.metrics.k8s.io (secondary/optional signals, dashboards).
 prometheus:
   url: http://prometheus-server.monitoring.svc
   port: 80
@@ -7,8 +8,51 @@ metricsRelistInterval: 15s
 logLevel: 2
 rules:
   default: false
+  external:
+    # Max-across-pods scale-out / all-vCPU C0 scale-in decision computed by the
+    # pmd:scaling_signal recording rule (see prometheus-values.yaml). The HPA's
+    # metric.selector (app=pmd-app) arrives in <<.LabelMatchers>>.
+    - seriesQuery: 'pmd:scaling_signal{namespace!="",app!=""}'
+      resources:
+        overrides:
+          namespace: {resource: namespace}
+      name:
+        as: "pmd_scaling_signal"
+      metricsQuery: 'max(<<.Series>>{<<.LabelMatchers>>}) by (namespace, app)'
+    - seriesQuery: 'pmd:cpu_util_max_pod:percent{namespace!="",app!=""}'
+      resources:
+        overrides:
+          namespace: {resource: namespace}
+      name:
+        as: "pmd_cpu_util_max_pod_percent"
+      metricsQuery: 'max(<<.Series>>{<<.LabelMatchers>>}) by (namespace, app)'
+    - seriesQuery: 'pmd:c0_max_all_vcpus:percent{namespace!="",app!=""}'
+      resources:
+        overrides:
+          namespace: {resource: namespace}
+      name:
+        as: "pmd_c0_max_all_vcpus_percent"
+      metricsQuery: 'max(<<.Series>>{<<.LabelMatchers>>}) by (namespace, app)'
   custom:
-    # PPS per pod (sum over RX queues). This is the primary scaling signal.
+    # Useful CPU utilisation per pod (avg C0 over its worker vCPUs).
+    - seriesQuery: 'pmd:pod_cpu_util:percent{namespace!="",pod!=""}'
+      resources:
+        overrides:
+          namespace: {resource: namespace}
+          pod: {resource: pod}
+      name:
+        as: "pmd_cpu_util_percent"
+      metricsQuery: 'max(<<.Series>>{<<.LabelMatchers>>}) by (<<.GroupBy>>)'
+    # Max per-vCPU C0 per pod.
+    - seriesQuery: 'pmd:pod_c0_max_vcpu:percent{namespace!="",pod!=""}'
+      resources:
+        overrides:
+          namespace: {resource: namespace}
+          pod: {resource: pod}
+      name:
+        as: "pmd_c0_max_vcpu_percent"
+      metricsQuery: 'max(<<.Series>>{<<.LabelMatchers>>}) by (<<.GroupBy>>)'
+    # PPS per pod (sum over RX queues): optional secondary signal.
     - seriesQuery: 'pmd_rx_packets_total{namespace!="",pod!=""}'
       resources:
         overrides:

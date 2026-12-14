@@ -1,0 +1,237 @@
+# Per-vCPU hardware C0 residency of the UPF pods' exclusive cores.
+#
+#   C0 % of cpu N = d(MPERF) / d(TSC)            (source="msr", default)
+#     MPERF (MSR 0xE7) ticks at the TSC rate only while the core is in C0,
+#     on AMD EPYC and Intel alike; read through /dev/cpu/N/msr (msr module).
+#   fallback: 100 - sum(d cpuidle stateK time, K >= 1) / d(wall)   (source="cpuidle")
+#     state0 is the kernel POLL loop, which is C0, so it is not idle time.
+#
+# Exported as a counter of C0 seconds so the recording rules use rate()
+# exactly like the busy-loop fallback:
+#   upf_vcpu_c0_seconds_total{namespace,pod,container,cpu,source}
+#
+# CPU -> pod mapping: the static CPU manager's checkpoint
+# (/var/lib/kubelet/cpu_manager_state: podUID -> container -> cpuset) plus
+# the node's pod list from the API (podUID -> namespace/name). Only pods of
+# NAMESPACES with exclusive CPUs are exported.
+#
+# Caveat: a classic polling PMD never leaves C0, so this is ~100% on every
+# worker core regardless of load. It becomes a load signal only with
+# UPF_RX_MODE=adaptive|interrupt or UPF_PMD_MGMT=on (MWAITX on the mlx5
+# CQ); the UPF pod exports upf_c0_hw_valid accordingly and the recording
+# rules fall back to the VPP busy-loop fraction otherwise. Do not boot UPF
+# nodes with idle=poll, processor.max_cstate=0 or intel_idle.max_cstate=0,
+# and keep C1/C2 enabled in the power profile of the UPF cores.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: upf-cstate-exporter
+  namespace: monitoring
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: upf-cstate-exporter
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: upf-cstate-exporter
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: upf-cstate-exporter
+subjects:
+  - kind: ServiceAccount
+    name: upf-cstate-exporter
+    namespace: monitoring
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: upf-cstate-exporter
+  namespace: monitoring
+data:
+  exporter.py: |
+    import json, os, ssl, struct, threading, time, urllib.request
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    NODE = os.environ["NODE_NAME"]
+    NAMESPACES = set(os.environ.get("NAMESPACES", "upf").split(","))
+    SOURCE = os.environ.get("SOURCE", "msr")
+    PERIOD = float(os.environ.get("SAMPLE_SECONDS", "1"))
+    STATE = os.environ.get("CPU_MANAGER_STATE", "/var/lib/kubelet/cpu_manager_state")
+    SYS = os.environ.get("SYS_CPU", "/sys/devices/system/cpu")
+    MSR_MPERF, MSR_TSC = 0xE7, 0x10
+    c0_seconds, lock = {}, threading.Lock()
+
+    def expand(cpuset):
+        out = []
+        for part in filter(None, cpuset.split(",")):
+            a, _, b = part.partition("-")
+            out += range(int(a), int(b or a) + 1)
+        return out
+
+    def pods_by_uid():
+        tok = open("/var/run/secrets/kubernetes.io/serviceaccount/token").read()
+        ctx = ssl.create_default_context(cafile="/var/run/secrets/kubernetes.io/serviceaccount/ca.crt")
+        url = (f"https://{os.environ['KUBERNETES_SERVICE_HOST']}:{os.environ['KUBERNETES_SERVICE_PORT']}"
+               f"/api/v1/pods?fieldSelector=spec.nodeName%3D{NODE}")
+        req = urllib.request.Request(url, headers={"Authorization": f"Bearer {tok}"})
+        items = json.load(urllib.request.urlopen(req, context=ctx, timeout=5))["items"]
+        return {p["metadata"]["uid"]: (p["metadata"]["namespace"], p["metadata"]["name"]) for p in items}
+
+    def assignments():
+        entries = json.load(open(STATE)).get("entries", {})
+        pods = pods_by_uid()
+        out = {}
+        for uid, ctrs in entries.items():
+            ns_name = pods.get(uid)
+            if not ns_name or ns_name[0] not in NAMESPACES:
+                continue
+            for ctr, cpus in ctrs.items():
+                for cpu in expand(cpus):
+                    out[cpu] = (ns_name[0], ns_name[1], ctr)
+        return out
+
+    def msr(cpu, reg):
+        with open(f"/dev/cpu/{cpu}/msr", "rb") as f:
+            f.seek(reg)
+            return struct.unpack("<Q", f.read(8))[0]
+
+    def idle_us(cpu):
+        base, total = f"{SYS}/cpu{cpu}/cpuidle", 0
+        for st in sorted(os.listdir(base)):
+            if st != "state0":
+                total += int(open(f"{base}/{st}/time").read())
+        return total
+
+    def sample(cpu):
+        if SOURCE == "msr":
+            return msr(cpu, MSR_MPERF), msr(cpu, MSR_TSC)
+        return idle_us(cpu), time.monotonic() * 1e6
+
+    def loop():
+        prev, amap, refreshed = {}, {}, 0.0
+        while True:
+            t0 = time.monotonic()
+            if t0 - refreshed > 10:
+                try:
+                    amap, refreshed = assignments(), t0
+                except Exception as e:  # keep the last mapping
+                    print("mapping refresh failed:", e, flush=True)
+            for cpu, owner in amap.items():
+                try:
+                    a, b = sample(cpu)
+                except OSError as e:
+                    print(f"cpu{cpu}: {e}", flush=True)
+                    continue
+                now = time.monotonic()
+                if cpu in prev and prev[cpu][2] == owner:
+                    pa, pb, _, pt = prev[cpu]
+                    db = b - pb
+                    if db > 0:
+                        frac = (a - pa) / db if SOURCE == "msr" else 1 - (a - pa) / db
+                        with lock:
+                            key = owner + (cpu,)
+                            c0_seconds[key] = c0_seconds.get(key, 0.0) + min(max(frac, 0.0), 1.0) * (now - pt)
+                prev[cpu] = (a, b, owner, now)
+            with lock:
+                for key in [k for k in c0_seconds if amap.get(k[3]) != k[:3]]:
+                    del c0_seconds[key]
+            time.sleep(max(0.0, PERIOD - (time.monotonic() - t0)))
+
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+        def do_GET(self):
+            with lock:
+                rows = sorted(c0_seconds.items())
+            body = "# HELP upf_vcpu_c0_seconds_total Time the exclusive vCPU spent in C0.\n"
+            body += "# TYPE upf_vcpu_c0_seconds_total counter\n"
+            for (ns, pod, ctr, cpu), v in rows:
+                body += (f'upf_vcpu_c0_seconds_total{{namespace="{ns}",pod="{pod}",container="{ctr}",'
+                         f'cpu="{cpu}",source="{SOURCE}"}} {v:.3f}\n')
+            data = body.encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; version=0.0.4")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+    threading.Thread(target=loop, daemon=True).start()
+    ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "9809"))), H).serve_forever()
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: upf-cstate-exporter
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: upf-cstate-exporter
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: upf-cstate-exporter
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: upf-cstate-exporter
+    spec:
+      serviceAccountName: upf-cstate-exporter
+      nodeSelector:
+        node-role.kubernetes.io/upf: ""
+      # Runs on the reserved (housekeeping) CPUs: Burstable QoS, so the static
+      # CPU manager never gives it an exclusive core.
+      priorityClassName: system-node-critical
+      containers:
+        - name: exporter
+          image: python:3.12-slim
+          command: ["python3", "/opt/exporter/exporter.py"]
+          env:
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            - name: NAMESPACES
+              value: upf
+            # msr (needs `modprobe msr` on the host) | cpuidle
+            - name: SOURCE
+              value: msr
+            - name: SAMPLE_SECONDS
+              value: "1"
+          ports:
+            - name: metrics
+              containerPort: 9809
+          securityContext:
+            privileged: true
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: script
+              mountPath: /opt/exporter
+            - name: dev-cpu
+              mountPath: /dev/cpu
+              readOnly: true
+            - name: kubelet-state
+              mountPath: /var/lib/kubelet/cpu_manager_state
+              readOnly: true
+      volumes:
+        - name: script
+          configMap:
+            name: upf-cstate-exporter
+        - name: dev-cpu
+          hostPath:
+            path: /dev/cpu
+        - name: kubelet-state
+          hostPath:
+            path: /var/lib/kubelet/cpu_manager_state
+            type: File

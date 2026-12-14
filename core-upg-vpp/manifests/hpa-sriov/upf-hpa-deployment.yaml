@@ -1,10 +1,18 @@
 # HPA-ready UPF Deployment. Differences from manifests/upf_deployment.yaml:
 #   - VPP self-starts via upf_entrypoint.sh (no kubectl-exec launcher), so
 #     replicas created by the HPA come up without external orchestration
-#   - readiness gated on EAL / VF bind / mempool / workers (upf_ready.sh)
+#   - interfaces: N3 = VPP tap3 behind the n3-macvlan NAD (no VF),
+#     N4 / N6 = ConnectX-7 SR-IOV VFs (mlx5 bifurcated, DPDK mlx5 PMD);
+#     per-replica N3/N4/N6 addresses from whereabouts, read from the
+#     network-status annotation (downward API)
+#   - readiness gated on mlx5 VF + RDMA device / DPDK ports / tap3 + N3
+#     wiring / mempool / workers (upf_ready.sh)
 #   - preStop drains through the control API on eth0, upstream
-#     deregistration runs from drain.d hooks, long grace period
-#   - metrics on eth0: control API (sessions) + VPP stats exporter (PPS)
+#     deregistration runs from drain.d hooks, long grace period; the N3
+#     address and its tap stay up until the container exits, so GTP-U of
+#     remaining sessions keeps flowing during the drain
+#   - metrics on eth0: control API (sessions, worker busy clocks, rx-mode,
+#     N3 tap / VF counters) + VPP stats exporter (per-interface PPS, rx-miss)
 # Requires an image built from this repo after this change (the lifecycle
 # scripts live in /5gupf/scripts/k8s-lifecycle).
 apiVersion: v1
@@ -38,7 +46,8 @@ spec:
       annotations:
         k8s.v1.cni.cncf.io/networks: |
           [
-            { "name": "sriov-n3-net", "interface": "n3-net" },
+            { "name": "n3-macvlan", "interface": "n3-net" },
+            { "name": "sriov-n4-net", "interface": "n4-net" },
             { "name": "sriov-n6-net", "interface": "n6-net" }
           ]
         prometheus.io/scrape: "true"
@@ -80,12 +89,18 @@ spec:
                 fieldRef:
                   fieldPath: status.podIP
             # Device plugin injects PCIDEVICE_<RESOURCE> with the VF PCI address.
-            # With the SR-IOV operator the default prefix is openshift.io unless
-            # the operator is deployed with resourcePrefix=intel.com.
-            - name: UPF_N3_RESOURCE
-              value: intel.com/mlx_vf_n3_dpdk
+            # SR-IOV operator default prefix is openshift.io (intel.com with the
+            # standalone device plugin or resourcePrefix=intel.com).
+            - name: UPF_N4_RESOURCE
+              value: openshift.io/mlx_vf_n4_dpdk
             - name: UPF_N6_RESOURCE
-              value: intel.com/mlx_vf_n6_dpdk
+              value: openshift.io/mlx_vf_n6_dpdk
+            # polling | adaptive | interrupt (VPP rx-mode of n4/n6/tap3).
+            # polling + UPF_PMD_MGMT=off: scaling uses the VPP busy-loop
+            # fraction; adaptive/interrupt or UPF_PMD_MGMT=on: hardware C0.
+            - name: UPF_RX_MODE
+              value: polling
+            # on = DPDK pmd-mgmt monitor (MWAITX on the mlx5 CQ, AMD patches).
             - name: UPF_PMD_MGMT
               value: "off"
             - name: UPF_DRAIN_TIMEOUT
@@ -98,21 +113,19 @@ spec:
               cpu: "16"
               hugepages-1Gi: "4Gi"
               power.amdepyc.com/performance: "16"
-              intel.com/mlx_vf_n3_dpdk: "1"
-              intel.com/mlx_vf_n6_dpdk: "1"
+              openshift.io/mlx_vf_n4_dpdk: "1"
+              openshift.io/mlx_vf_n6_dpdk: "1"
             limits:
               memory: "8Gi"
               cpu: "16"
               hugepages-1Gi: "4Gi"
               power.amdepyc.com/performance: "16"
-              intel.com/mlx_vf_n3_dpdk: "1"
-              intel.com/mlx_vf_n6_dpdk: "1"
+              openshift.io/mlx_vf_n4_dpdk: "1"
+              openshift.io/mlx_vf_n6_dpdk: "1"
           ports:
+            # PFCP (8805/udp) terminates in VPP on the N4 VF, not on eth0.
             - name: ctl
               containerPort: 8080
-            - name: pfcp
-              containerPort: 8805
-              protocol: UDP
           startupProbe:
             exec:
               command: ["/5gupf/scripts/k8s-lifecycle/upf_ready.sh"]
@@ -145,12 +158,14 @@ spec:
               mountPath: /sys/kernel/mm/hugepages
             - name: hugepages
               mountPath: /dev/hugepages
-            - name: vfio
-              mountPath: /dev/vfio
+            - name: podinfo
+              mountPath: /etc/podinfo
+              readOnly: true
             - name: pods-run
               mountPath: /run/vpp
               subPathExpr: $(POD_UID)
-        # VPP stats segment -> Prometheus (interface PPS, rx-miss, vector rate).
+        # VPP stats segment -> Prometheus (per-interface PPS / rx-miss for
+        # n4, n6 and tap3, vector rate).
         - name: vpp-exporter
           image: amdepyc/upg-vpp:upg-vpp-ubuntu2204-v1.7
           imagePullPolicy: IfNotPresent
@@ -207,9 +222,13 @@ spec:
         - name: system-node
           hostPath:
             path: /sys/devices/system/node
-        - name: vfio
-          hostPath:
-            path: /dev/vfio
+        # Multus writes the per-replica N3/N4/N6 addresses into this annotation.
+        - name: podinfo
+          downwardAPI:
+            items:
+              - path: network-status
+                fieldRef:
+                  fieldPath: metadata.annotations['k8s.v1.cni.cncf.io/network-status']
 ---
 # Protects capacity during node drains/evictions. HPA scale-in is not an
 # eviction and is governed by the HPA behavior + preStop drain instead.

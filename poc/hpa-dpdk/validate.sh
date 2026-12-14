@@ -4,6 +4,8 @@
 #   - kubeconform -strict against Kubernetes 1.33 schemas + CRD schemas
 #     (SR-IOV operator CRDs are converted from the upstream CRD YAML)
 #   - helm template with the Prometheus / Prometheus Adapter values files
+#   - promtool check + unit tests of the scaling recording rules (PoC and
+#     production: max-across-pods scale-out, all-vCPU C0 scale-in, hold band)
 #   - kubectl apply --dry-run=client when a cluster context is reachable
 set -euo pipefail
 
@@ -13,11 +15,12 @@ REPO=$(cd "$ROOT/../.." && pwd)
 PROD="$REPO/core-upg-vpp/manifests/hpa-sriov"
 K8S_VERSION=${K8S_VERSION:-1.33.1}
 SRIOV_REF=${SRIOV_REF:-master}
+PROM_IMAGE=${PROM_IMAGE:-prom/prometheus:v3.5.0}
 SCHEMAS=$(mktemp -d)
 trap 'rm -rf "$SCHEMAS"' EXIT
 
 mkdir -p "$SCHEMAS/sriovnetwork.openshift.io"
-for crd in sriovnetworknodepolicies sriovnetworks; do
+for crd in sriovnetworknodepolicies sriovnetworks sriovnetworkpoolconfigs; do
   curl -fsSL "https://raw.githubusercontent.com/k8snetworkplumbingwg/sriov-network-operator/${SRIOV_REF}/config/crd/bases/sriovnetwork.openshift.io_${crd}.yaml" \
     | python3 -c '
 import json, sys, yaml
@@ -40,7 +43,8 @@ for v in crd["spec"]["versions"]:
 '
 done
 
-mapfile -t PROD_FILES < <(find "$PROD" -name '*.yaml' ! -path '*/metrics/prometheus-*' ! -path '*/node-tuning/*' | sort)
+# Helm values files, the kubelet excerpt and promtool tests are not cluster objects.
+mapfile -t PROD_FILES < <(find "$PROD" -name '*.yaml' ! -path '*/metrics/prometheus-*' ! -name 'upf-scaling-rules*.yaml' ! -path '*/node-tuning/*' | sort)
 mapfile -t POC_FILES < <(find "$ROOT/k8s" -name '*.yaml' | sort)
 
 echo "== kubeconform (Kubernetes $K8S_VERSION, strict)"
@@ -60,11 +64,24 @@ helm repo update prometheus-community >/dev/null
 for pair in \
   "prometheus:$ROOT/monitoring/prometheus-values.yaml" \
   "prometheus-adapter:$ROOT/monitoring/prometheus-adapter-values.yaml" \
-  "prometheus:$PROD/metrics/prometheus-scrape-config.yaml" \
+  "prometheus:$PROD/metrics/prometheus-scrape-config.yaml,$PROD/metrics/upf-scaling-rules.yaml" \
   "prometheus-adapter:$PROD/metrics/prometheus-adapter-rules.yaml"; do
   chart=${pair%%:*}; values=${pair#*:}
-  helm template t "prometheus-community/$chart" -f "$values" > "$SCHEMAS/rendered.yaml"
+  helm template t "prometheus-community/$chart" $(printf -- '-f %s ' ${values//,/ }) > "$SCHEMAS/rendered.yaml"
   kubeconform -strict -summary -kubernetes-version "$K8S_VERSION" -ignore-missing-schemas "$SCHEMAS/rendered.yaml" | sed "s|^|  [$chart $(basename "$values")] |"
+done
+
+echo "== promtool: scaling recording rules ($PROM_IMAGE)"
+for pair in "poc:$ROOT/monitoring/prometheus-values.yaml:$ROOT/tests/pmd-scaling-rules.test.yaml" \
+            "prod:$PROD/metrics/upf-scaling-rules.yaml:$PROD/metrics/upf-scaling-rules.test.yaml"; do
+  IFS=: read -r name values tests <<< "$pair"
+  mkdir -p "$SCHEMAS/rules-$name"
+  python3 -c 'import sys, yaml; yaml.safe_dump(yaml.safe_load(open(sys.argv[1]))["serverFiles"]["recording_rules.yml"], open(sys.argv[2], "w"))' \
+    "$values" "$SCHEMAS/rules-$name/rules.yml"
+  cp "$tests" "$SCHEMAS/rules-$name/test.yaml"
+  chmod -R a+rX "$SCHEMAS"
+  docker run --rm -v "$SCHEMAS/rules-$name:/w" -w /w --entrypoint promtool "$PROM_IMAGE" check rules rules.yml | sed "s|^|  [$name] |"
+  docker run --rm -v "$SCHEMAS/rules-$name:/w" -w /w --entrypoint promtool "$PROM_IMAGE" test rules test.yaml | sed "s|^|  [$name] |"
 done
 
 echo "== shell / python syntax"
@@ -72,11 +89,14 @@ for f in "$ROOT"/demo.sh "$ROOT"/validate.sh "$ROOT"/images/testpmd/run-testpmd.
   bash -n "$f"
 done
 python3 -c "import ast, sys; ast.parse(open(sys.argv[1]).read())" "$REPO/core-upg-vpp/scripts/k8s-lifecycle/upf_ctl_api.py"
+python3 -c 'import ast, sys, yaml; [ast.parse(d["data"]["exporter.py"]) for d in yaml.safe_load_all(open(sys.argv[1])) if d["kind"] == "ConfigMap"]' \
+  "$PROD/metrics/upf-cstate-exporter.yaml"
 echo "  ok"
 
 if kubectl cluster-info >/dev/null 2>&1; then
   echo "== kubectl apply --dry-run=client (built-in kinds)"
-  for f in "${POC_FILES[@]}" "$PROD/upf-hpa-deployment.yaml" "$PROD/upf-hpa.yaml" "$PROD/metrics/sriov-metrics-exporter.yaml"; do
+  for f in "${POC_FILES[@]}" "$PROD/upf-hpa-deployment.yaml" "$PROD/upf-hpa.yaml" "$PROD/alternatives/upf-hpa-resource-cpu.yaml" \
+           "$PROD/metrics/sriov-metrics-exporter.yaml" "$PROD/metrics/upf-cstate-exporter.yaml"; do
     kubectl apply --dry-run=client -f "$f" -o name | sed 's/^/  /'
   done
 fi

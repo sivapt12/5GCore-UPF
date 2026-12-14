@@ -1,0 +1,102 @@
+# promtool unit tests for upf-scaling-rules.yaml (run by poc/hpa-dpdk/validate.sh,
+# which extracts serverFiles.recording_rules.yml to rules.yml).
+# Each namespace is one scenario.
+rule_files: [rules.yml]
+evaluation_interval: 15s
+tests:
+  - interval: 15s
+    input_series:
+      # ns1 polling PMD, busy-loop source: pod a 75% on both workers, pod b idle
+      - series: 'upf_worker_busy_clocks_total{namespace="ns1",app="upf-hpa",pod="a",thread="vpp_wk_0",cpu="9"}'
+        values: '0+3x40'
+      - series: 'upf_worker_busy_clocks_total{namespace="ns1",app="upf-hpa",pod="a",thread="vpp_wk_1",cpu="10"}'
+        values: '0+3x40'
+      - series: 'upf_worker_busy_clocks_total{namespace="ns1",app="upf-hpa",pod="b",thread="vpp_wk_0",cpu="17"}'
+        values: '0+0x40'
+      - series: 'upf_worker_clocks_total{namespace="ns1",app="upf-hpa",pod="a",thread="vpp_wk_0",cpu="9"}'
+        values: '0+4x40'
+      - series: 'upf_worker_clocks_total{namespace="ns1",app="upf-hpa",pod="a",thread="vpp_wk_1",cpu="10"}'
+        values: '0+4x40'
+      - series: 'upf_worker_clocks_total{namespace="ns1",app="upf-hpa",pod="b",thread="vpp_wk_0",cpu="17"}'
+        values: '0+4x40'
+      # ns2 adaptive rx-mode (hw valid): hardware C0 <= 0.8% everywhere -> scale
+      # in, although the busy-loop series (ignored here) claims 75%
+      - series: 'upf_vcpu_c0_seconds_total{namespace="ns2",pod="a",container="upf-dp",cpu="8",source="msr"}'
+        values: '0+0.075x40'
+      - series: 'upf_vcpu_c0_seconds_total{namespace="ns2",pod="a",container="upf-dp",cpu="9",source="msr"}'
+        values: '0+0.12x40'
+      - series: 'upf_vcpu_c0_seconds_total{namespace="ns2",pod="b",container="upf-dp",cpu="16",source="msr"}'
+        values: '0+0.03x40'
+      - series: 'upf_worker_busy_clocks_total{namespace="ns2",app="upf-hpa",pod="a",thread="vpp_wk_0",cpu="9"}'
+        values: '0+3x40'
+      - series: 'upf_worker_clocks_total{namespace="ns2",app="upf-hpa",pod="a",thread="vpp_wk_0",cpu="9"}'
+        values: '0+4x40'
+      # ns3 plain polling (hw NOT valid): hardware C0 is 100% on every core,
+      # busy-loop says 0.5% -> busy-loop wins -> scale in
+      - series: 'upf_vcpu_c0_seconds_total{namespace="ns3",pod="a",container="upf-dp",cpu="9",source="msr"}'
+        values: '0+15x40'
+      - series: 'upf_worker_busy_clocks_total{namespace="ns3",app="upf-hpa",pod="a",thread="vpp_wk_0",cpu="9"}'
+        values: '0+0.02x40'
+      - series: 'upf_worker_clocks_total{namespace="ns3",app="upf-hpa",pod="a",thread="vpp_wk_0",cpu="9"}'
+        values: '0+4x40'
+      # ns4 pmd-mgmt monitor (hw valid): pod a both cores 72% C0 -> 72/60
+      - series: 'upf_vcpu_c0_seconds_total{namespace="ns4",pod="a",container="upf-dp",cpu="8",source="msr"}'
+        values: '0+10.8x40'
+      - series: 'upf_vcpu_c0_seconds_total{namespace="ns4",pod="a",container="upf-dp",cpu="9",source="msr"}'
+        values: '0+10.8x40'
+      - series: 'upf_vcpu_c0_seconds_total{namespace="ns4",pod="b",container="upf-dp",cpu="16",source="msr"}'
+        values: '0+0x40'
+      - series: 'upf_c0_hw_valid{namespace="ns1",pod="a"}'
+        values: '0x40'
+      - series: 'upf_c0_hw_valid{namespace="ns1",pod="b"}'
+        values: '0x40'
+      - series: 'upf_c0_hw_valid{namespace="ns2",pod="a"}'
+        values: '1x40'
+      - series: 'upf_c0_hw_valid{namespace="ns2",pod="b"}'
+        values: '1x40'
+      - series: 'upf_c0_hw_valid{namespace="ns3",pod="a"}'
+        values: '0x40'
+      - series: 'upf_c0_hw_valid{namespace="ns4",pod="a"}'
+        values: '1x40'
+      - series: 'upf_c0_hw_valid{namespace="ns4",pod="b"}'
+        values: '1x40'
+      - series: 'upf_draining{namespace="ns1",app="upf-hpa",pod="a"}'
+        values: '0x40'
+      - series: 'upf_draining{namespace="ns1",app="upf-hpa",pod="b"}'
+        values: '0x40'
+      - series: 'upf_draining{namespace="ns2",app="upf-hpa",pod="a"}'
+        values: '0x40'
+      - series: 'upf_draining{namespace="ns2",app="upf-hpa",pod="b"}'
+        values: '0x40'
+      - series: 'upf_draining{namespace="ns3",app="upf-hpa",pod="a"}'
+        values: '0x40'
+      - series: 'upf_draining{namespace="ns4",app="upf-hpa",pod="a"}'
+        values: '0x40'
+      - series: 'upf_draining{namespace="ns4",app="upf-hpa",pod="b"}'
+        values: '0x40'
+    promql_expr_test:
+      - expr: round(100 * upf:scaling_signal{namespace="ns1"})
+        eval_time: 5m
+        exp_samples:
+          - labels: '{namespace="ns1",app="upf-hpa"}'
+            value: 125
+      - expr: upf:scaling_signal{namespace="ns2"}
+        eval_time: 5m
+        exp_samples:
+          - labels: 'upf:scaling_signal{namespace="ns2",app="upf-hpa"}'
+            value: 0
+      - expr: count by (source) (upf:vcpu_c0:percent{namespace="ns2"})
+        eval_time: 5m
+        exp_samples:
+          - labels: '{source="msr"}'
+            value: 3
+      - expr: upf:scaling_signal{namespace="ns3"}
+        eval_time: 5m
+        exp_samples:
+          - labels: 'upf:scaling_signal{namespace="ns3",app="upf-hpa"}'
+            value: 0
+      - expr: round(100 * upf:scaling_signal{namespace="ns4"})
+        eval_time: 5m
+        exp_samples:
+          - labels: '{namespace="ns4",app="upf-hpa"}'
+            value: 120

@@ -4,7 +4,7 @@ export CLUSTER SCALE_DOWN_WINDOW
 
 .PHONY: demo setup part1 part2 build test validate clean
 
-## Full run: cluster + monitoring + CPU-HPA anti-pattern + custom-metric HPA.
+## Full run: cluster + monitoring + cgroup-CPU-HPA anti-pattern + max/all C0 utilisation HPA.
 demo:
 	./demo.sh all
 
@@ -20,7 +20,7 @@ part2:
 build:
 	cd app && go vet ./... && CGO_ENABLED=0 go build -o ../bin/ ./cmd/...
 
-## Offline schema validation of the PoC and the production reference manifests.
+## Offline schema + promtool rule validation of the PoC and the production reference manifests.
 validate:
 	./validate.sh
 

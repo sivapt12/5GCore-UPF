@@ -22,3 +22,57 @@ server:
     requests:
       cpu: 200m
       memory: 512Mi
+
+# Scaling rules for pmd-app (mirror of the production upf:* rules in
+# core-upg-vpp/manifests/hpa-sriov/metrics/upf-scaling-rules.yaml).
+#   scale OUT when the CPU utilisation of ANY serving pod > SCALE_OUT (60%)
+#   scale IN  when C0 < SCALE_IN (1%) on EVERY worker vCPU of EVERY serving pod
+#   otherwise hold.
+# The two thresholds below are the only place these numbers live; the HPA and
+# the KEDA alternative consume the resulting pmd:scaling_signal.
+serverFiles:
+  recording_rules.yml:
+    groups:
+      - name: hpa-poc-thresholds
+        rules:
+          - record: hpa_poc:scale_out_cpu_util_threshold:percent
+            expr: vector(60)
+          - record: hpa_poc:scale_in_c0_threshold:percent
+            expr: vector(1)
+      - name: hpa-poc-c0
+        rules:
+          # Per worker thread (= one pinned vCPU in production) C0 / useful
+          # utilisation. Polling workers never leave C0, so their C0 is the
+          # share of their CPU time spent on packet work; interrupt-mode
+          # workers sleep, so on-CPU time / wall time is C0 directly.
+          - record: pmd:vcpu_c0:percent
+            expr: |
+              (
+                100 * sum by (namespace, app, pod, queue) (rate(pmd_worker_busy_seconds_total[30s]))
+                    / sum by (namespace, app, pod, queue) (rate(pmd_worker_cpu_seconds_total[30s]))
+              ) and on (namespace, pod) (pmd_rx_mode_polling == 1)
+              or
+              (
+                100 * sum by (namespace, app, pod, queue) (rate(pmd_worker_cpu_seconds_total[30s]))
+              ) and on (namespace, pod) (pmd_rx_mode_polling == 0)
+          - record: pmd:pod_cpu_util:percent
+            expr: avg by (namespace, app, pod) (pmd:vcpu_c0:percent)
+          - record: pmd:pod_c0_max_vcpu:percent
+            expr: max by (namespace, app, pod) (pmd:vcpu_c0:percent)
+          # Draining pods are leaving and take no new sessions: excluded.
+          - record: pmd:cpu_util_max_pod:percent
+            expr: max by (namespace, app) (pmd:pod_cpu_util:percent and on (namespace, pod) (pmd_draining == 0))
+          - record: pmd:c0_max_all_vcpus:percent
+            expr: max by (namespace, app) (pmd:pod_c0_max_vcpu:percent and on (namespace, pod) (pmd_draining == 0))
+          # HPA External metric, target Value 1 (desired = ceil(signal x ready pods)):
+          #   >= 1.15 scale out (outside the 10% HPA tolerance), 0 scale in to
+          #   minReplicas (rate-limited by behavior.scaleDown), 1 hold.
+          - record: pmd:scaling_signal
+            expr: |
+              clamp_min(pmd:cpu_util_max_pod:percent / scalar(hpa_poc:scale_out_cpu_util_threshold:percent), 1.15)
+                and (pmd:cpu_util_max_pod:percent > scalar(hpa_poc:scale_out_cpu_util_threshold:percent))
+              or
+              (0 * pmd:c0_max_all_vcpus:percent)
+                and (pmd:c0_max_all_vcpus:percent < scalar(hpa_poc:scale_in_c0_threshold:percent))
+              or
+              (0 * pmd:c0_max_all_vcpus:percent + 1)

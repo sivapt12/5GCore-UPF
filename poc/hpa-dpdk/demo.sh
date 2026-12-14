@@ -2,21 +2,26 @@
 # HPA for DPDK poll-mode apps: kind PoC.
 #
 #   ./demo.sh setup   kind cluster, images, metrics-server, Prometheus, Prometheus Adapter, VF pool
-#   ./demo.sh part1   CPU-based HPA on real dpdk-testpmd: scales out at 0 PPS (anti-pattern)
-#   ./demo.sh part2   custom-metric HPA: scale-out under load, drain-safe scale-in
+#   ./demo.sh part1   cgroup-CPU HPA on real dpdk-testpmd: scales out at 0 PPS (anti-pattern)
+#   ./demo.sh part2   useful-CPU-utilisation HPA: ANY pod > 60% scales out (hot spot),
+#                     C0 < 1% on ALL vCPUs of ALL pods scales in (drain-safe),
+#                     plus an interrupt-mode pod with a plain Resource CPU HPA
 #   ./demo.sh all     setup + part1 + part2 (default)
 #
-# Env: CLUSTER (hpa-dpdk), SCALE_DOWN_WINDOW (300), HIGH_SESSIONS (120),
-#      LOW_SESSIONS (8), PPS_PER_SESSION (25), VF_POOL (4), LOG_DIR.
+# Env: CLUSTER (hpa-dpdk), SCALE_DOWN_WINDOW (300), HOT_SESSIONS (60),
+#      HOT_PPS (60), LOW_SESSIONS (4), LOW_PPS (1), VF_POOL (4), LOG_DIR.
+# Thresholds (60% / 1%) live only in monitoring/prometheus-values.yaml.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 CLUSTER=${CLUSTER:-hpa-dpdk}
 NS=hpa-poc
 SCALE_DOWN_WINDOW=${SCALE_DOWN_WINDOW:-300}
-HIGH_SESSIONS=${HIGH_SESSIONS:-120}
-LOW_SESSIONS=${LOW_SESSIONS:-8}
-PPS_PER_SESSION=${PPS_PER_SESSION:-25}
+HOT_SESSIONS=${HOT_SESSIONS:-60}
+HOT_PPS=${HOT_PPS:-60}
+LOW_SESSIONS=${LOW_SESSIONS:-4}
+LOW_PPS=${LOW_PPS:-1}
+MIN_REPLICAS=2
 VF_POOL=${VF_POOL:-4}
 PROM_CHART_VERSION=31.2.0
 ADAPTER_CHART_VERSION=5.4.4
@@ -139,12 +144,17 @@ follow_logs() { # stream every pmd-app/trafficgen pod's logs, including pods cre
 }
 
 hpa_timeline() {
-  echo "time | replicas(current/desired) | targets(pps,sessions) | pods" > "$LOG_DIR/hpa-timeline.log"
+  echo "time | replicas(current/desired) | signal | per-pod util% (avg vCPU C0) | per-pod max-vCPU C0% | pods" > "$LOG_DIR/hpa-timeline.log"
+  : > "$LOG_DIR/replicas.tsv"
   while true; do
-    local line pods
-    line=$(k -n "$NS" get hpa pmd-app -o jsonpath='{.status.currentReplicas}/{.status.desiredReplicas} | {range .status.currentMetrics[*]}{.pods.metric.name}={.pods.current.averageValue} {end}' 2>/dev/null || true)
+    local line pods util c0 desired
+    line=$(k -n "$NS" get hpa pmd-app -o jsonpath='{.status.currentReplicas}/{.status.desiredReplicas} | {.status.currentMetrics[0].external.current.value}' 2>/dev/null || true)
+    desired=$(k -n "$NS" get hpa pmd-app -o jsonpath='{.status.desiredReplicas}' 2>/dev/null || true)
+    [[ -n "$desired" ]] && echo "$(date -u +%s) $desired" >> "$LOG_DIR/replicas.tsv"
+    util=$(prom_query 'pmd:pod_cpu_util:percent{app="pmd-app"}' 2>/dev/null | awk '{printf "%s=%.1f ", substr($1, length($1)-4), $2}')
+    c0=$(prom_query 'pmd:pod_c0_max_vcpu:percent{app="pmd-app"}' 2>/dev/null | awk '{printf "%s=%.2f ", substr($1, length($1)-4), $2}')
     pods=$(k -n "$NS" get pods -l app=pmd-app --no-headers 2>/dev/null | awk '{printf "%s:%s:%s ", substr($1, length($1)-4), $2, $3}')
-    echo "$(ts) | $line | $pods" >> "$LOG_DIR/hpa-timeline.log"
+    echo "$(ts) | $line | $util | $c0 | $pods" >> "$LOG_DIR/hpa-timeline.log"
     sleep 5
   done
 }
@@ -154,6 +164,16 @@ show_state() {
   k -n "$NS" get hpa pmd-app --no-headers 2>/dev/null || true
   k -n "$NS" get pods -l app=pmd-app -o wide --no-headers 2>/dev/null | awk '{print "   ", $1, $2, $3, $6}'
   k -n "$NS" logs deploy/trafficgen --tail=1 2>/dev/null | sed 's/^/    tg: /' || true
+  signal_state
+}
+
+prom_scalar() { prom_query "$1" 2>/dev/null | awk 'NR==1 {printf "%.2f", $2}'; }
+signal_state() {
+  local util c0
+  util=$(prom_query 'pmd:pod_cpu_util:percent{app="pmd-app"}' 2>/dev/null | awk '{printf "%s=%.1f%% ", substr($1, length($1)-4), $2}')
+  c0=$(prom_query 'pmd:pod_c0_max_vcpu:percent{app="pmd-app"}' 2>/dev/null | awk '{printf "%s=%.2f%% ", substr($1, length($1)-4), $2}')
+  echo "    useful CPU util per pod: ${util}| avg=$(prom_scalar 'avg(pmd:pod_cpu_util:percent{app="pmd-app"})')% max=$(prom_scalar 'pmd:cpu_util_max_pod:percent{app="pmd-app"}')%"
+  echo "    max-vCPU C0 per pod: ${c0}| max over all vCPUs=$(prom_scalar 'pmd:c0_max_all_vcpus:percent{app="pmd-app"}')%  => pmd_scaling_signal=$(prom_scalar 'pmd:scaling_signal{app="pmd-app"}')"
 }
 
 pod_count() { k -n "$NS" get pods -l app=pmd-app --no-headers 2>/dev/null | wc -l; }
@@ -164,64 +184,102 @@ MAX_SEEN=1
 track_max() { local r; r=$(hpa_replicas pmd-app); [[ -n "$r" ]] && (( r > MAX_SEEN )) && MAX_SEEN=$r; true; }
 
 scaled_to() { track_max; [[ "$(hpa_replicas pmd-app)" == "$1" && "$(ready_count)" == "$1" ]]; }
-fully_scaled_in() { track_max; show_state; [[ "$(pod_count)" == "1" && "$(hpa_replicas pmd-app)" == "1" ]]; }
+fully_scaled_in() { track_max; show_state; [[ "$(pod_count)" == "$MIN_REPLICAS" && "$(hpa_replicas pmd-app)" == "$MIN_REPLICAS" ]]; }
+hpa_desired() { k -n "$NS" get hpa pmd-app -o jsonpath='{.status.desiredReplicas}' 2>/dev/null; }
 
 part2() {
-  banner "PART 2: custom-metric HPA (PPS + active sessions via Prometheus Adapter)"
+  banner "PART 2: useful-CPU-utilisation HPA (max across pods out, all-vCPU C0 in)"
   mark t_part2_start
   k apply -f "$ROOT/k8s/00-namespace.yaml"
-  k apply -f "$ROOT/k8s/pmd-app/pmd-app.yaml" -f "$ROOT/k8s/trafficgen/trafficgen.yaml"
+  k -n "$NS" delete hpa pmd-app pmd-app-irq-cpu --ignore-not-found
+  k -n "$NS" delete deploy pmd-app pmd-app-irq trafficgen --ignore-not-found --cascade=foreground --wait=true
+  k apply -f "$ROOT/k8s/pmd-app/pmd-app.yaml" -f "$ROOT/k8s/pmd-app/pmd-app-irq.yaml" -f "$ROOT/k8s/trafficgen/trafficgen.yaml"
   if [[ "$SCALE_DOWN_WINDOW" != "300" ]]; then
     k -n "$NS" patch hpa pmd-app --type=merge -p "{\"spec\":{\"behavior\":{\"scaleDown\":{\"stabilizationWindowSeconds\":$SCALE_DOWN_WINDOW}}}}"
   fi
-  say "HPA scaleDown.stabilizationWindowSeconds=$(k -n "$NS" get hpa pmd-app -o jsonpath='{.spec.behavior.scaleDown.stabilizationWindowSeconds}')"
+  local t_out t_in
+  wait_until 120 5 "threshold recording rules loaded" bash -c "[[ -n \"\$(kubectl --context kind-$CLUSTER get --raw '/api/v1/namespaces/monitoring/services/prometheus-server:80/proxy/api/v1/query?query=hpa_poc:scale_in_c0_threshold:percent' | jq -r '.data.result[0].value[1] // empty')\" ]]"
+  t_out=$(prom_query 'hpa_poc:scale_out_cpu_util_threshold:percent' | awk '{print $2}')
+  t_in=$(prom_query 'hpa_poc:scale_in_c0_threshold:percent' | awk '{print $2}')
+  echo "scale_out_threshold=$t_out" >> "$LOG_DIR/summary.env"
+  echo "scale_in_threshold=$t_in" >> "$LOG_DIR/summary.env"
+  say "thresholds (single source: monitoring/prometheus-values.yaml): scale out if ANY pod util > ${t_out}%, scale in if C0 < ${t_in}% on ALL vCPUs of ALL pods"
+  say "HPA minReplicas=$(k -n "$NS" get hpa pmd-app -o jsonpath='{.spec.minReplicas}') scaleDown.stabilizationWindowSeconds=$(k -n "$NS" get hpa pmd-app -o jsonpath='{.spec.behavior.scaleDown.stabilizationWindowSeconds}')"
   follow_logs & BG_PIDS+=($!)
   hpa_timeline & BG_PIDS+=($!)
   k -n "$NS" rollout status deploy/trafficgen --timeout=180s
   k -n "$NS" rollout status deploy/pmd-app --timeout=180s
+  k -n "$NS" rollout status deploy/pmd-app-irq --timeout=180s
 
   banner "2a. readiness gating (EAL -> VF bind -> mempool -> workers)"
   local p0; p0=$(k -n "$NS" get pods -l app=pmd-app -o jsonpath='{.items[0].metadata.name}')
-  k -n "$NS" logs "$p0" | grep -E "INIT|READY"
+  k -n "$NS" logs "$p0" | grep -E "starting|INIT|READY"
   say "pod started=$(k -n "$NS" get pod "$p0" -o jsonpath='{.status.startTime}') Ready=$(k -n "$NS" get pod "$p0" -o jsonpath='{.status.conditions[?(@.type=="Ready")].lastTransitionTime}')"
 
-  banner "2b. idle: PMD burns its full CPU at 0 PPS, custom-metric HPA stays at 1"
-  wait_until 180 5 "custom metrics API serving pmd_rx_packets_per_second" \
-    bash -c "kubectl --context kind-$CLUSTER get --raw '/apis/custom.metrics.k8s.io/v1beta1/namespaces/$NS/pods/*/pmd_rx_packets_per_second' 2>/dev/null | grep -q '\"value\"'"
-  wait_until 180 5 "HPA has metric values" bash -c "kubectl --context kind-$CLUSTER -n $NS get hpa pmd-app -o jsonpath='{.status.currentMetrics[0].pods.current.averageValue}' | grep -q ."
-  sleep 20
-  k -n "$NS" top pods -l app=pmd-app || true
-  k -n "$NS" get hpa pmd-app
-  k get --raw "/apis/custom.metrics.k8s.io/v1beta1/namespaces/$NS/pods/*/pmd_rx_packets_per_second" | jq -c '.items[] | {pod: .describedObject.name, pps: .value}'
-  say "=> CPU ~= limit (would trigger a CPU HPA), but PPS=0 and sessions=0 so replicas stay at $(hpa_replicas pmd-app)."
+  banner "2b. idle: polling PMD burns its full CPU, useful utilisation ~0, HPA holds the floor"
+  wait_until 180 5 "external metrics API serving pmd_scaling_signal" \
+    bash -c "kubectl --context kind-$CLUSTER get --raw '/apis/external.metrics.k8s.io/v1beta1/namespaces/$NS/pmd_scaling_signal?labelSelector=app%3Dpmd-app' 2>/dev/null | grep -q '\"value\"'"
+  wait_until 180 5 "HPA has a metric value" bash -c "kubectl --context kind-$CLUSTER -n $NS get hpa pmd-app -o jsonpath='{.status.currentMetrics[0].external.current.value}' | grep -q ."
+  wait_until 120 5 "HPA at minReplicas=$MIN_REPLICAS" scaled_to "$MIN_REPLICAS"
+  sleep 30
+  k -n "$NS" top pods -l 'app in (pmd-app,pmd-app-irq)' || true
+  k -n "$NS" get hpa
+  signal_state
+  k get --raw "/apis/external.metrics.k8s.io/v1beta1/namespaces/$NS/pmd_scaling_signal?labelSelector=app%3Dpmd-app" | jq -c '.items[] | {metric: .metricName, labels: .metricLabels, value}'
+  say "=> polling pods: cgroup CPU = limit (a Resource CPU HPA would scale them out, cf. part 1); useful C0 < ${t_in}% on all vCPUs -> signal 0 -> held at minReplicas=$(hpa_replicas pmd-app)."
+  say "=> interrupt-mode pod: cgroup CPU ~0, so its plain Resource CPU HPA (60%) correctly stays at $(hpa_replicas pmd-app-irq-cpu)."
   echo "part2_idle_replicas=$(hpa_replicas pmd-app)" >> "$LOG_DIR/summary.env"
+  echo "irq_cpu_hpa_replicas_at_idle=$(hpa_replicas pmd-app-irq-cpu)" >> "$LOG_DIR/summary.env"
+  echo "irq_cpu_hpa_utilisation_at_idle=$(k -n "$NS" get hpa pmd-app-irq-cpu -o jsonpath='{.status.currentMetrics[0].resource.current.averageUtilization}')" >> "$LOG_DIR/summary.env"
 
-  banner "2c. load ON: ${HIGH_SESSIONS} sessions x ${PPS_PER_SESSION} pps"
-  mark t_load_on
-  tg load --sessions "$HIGH_SESSIONS" --pps "$PPS_PER_SESSION"
-  local start=$SECONDS
+  banner "2c. HOT SPOT: ${HOT_SESSIONS} sessions x ${HOT_PPS} pps all pinned to ONE pod, the others idle"
+  mark t_hot_spot
+  tg load --sessions "$HOT_SESSIONS" --pps "$HOT_PPS" --steer pin
+  local start=$SECONDS snap=""
   until scaled_to "$VF_POOL"; do
+    if [[ -z "$snap" ]] && (( $(hpa_desired || echo 0) > MIN_REPLICAS )); then
+      snap=1; mark t_first_scale_out
+      local avg mx
+      avg=$(prom_scalar 'avg(pmd:pod_cpu_util:percent{app="pmd-app"} and on(pod) pmd_ready{app="pmd-app"} == 1)')
+      mx=$(prom_scalar 'pmd:cpu_util_max_pod:percent{app="pmd-app"}')
+      echo "hot_spot_avg_util=$avg" >> "$LOG_DIR/summary.env"
+      echo "hot_spot_max_util=$mx" >> "$LOG_DIR/summary.env"
+      say "FIRST SCALE-OUT after $((SECONDS - start))s: average util across ready pods=${avg}% (< ${t_out}%: an average-based HPA would NOT scale), max=${mx}% (> ${t_out}%)"
+    fi
     show_state
-    (( SECONDS - start > 360 )) && { say "did not reach $VF_POOL replicas"; break; }
+    (( SECONDS - start > 420 )) && { say "did not reach $VF_POOL replicas"; break; }
     sleep 10
   done
   show_state
-  say "scale-out took $((SECONDS - start))s; new pods received NEW sessions only after /readyz=200"
-  say "holding load 60s"
-  sleep 60
-  show_state
+  say "hot-spot scale-out ${MIN_REPLICAS} -> $(hpa_replicas pmd-app) took $((SECONDS - start))s (one pod above ${t_out}% is enough; pinning keeps it hot, so it continues to maxReplicas)"
+
+  banner "2d. SPREAD: same load, new sessions hashed over all ready pods -> dead band -> hold"
+  mark t_spread
+  tg load --steer hash
+  local before; before=$(hpa_replicas pmd-app)
+  start=$SECONDS
+  while (( SECONDS - start < 120 )); do show_state; sleep 20; done
+  echo "spread_replicas_before=$before" >> "$LOG_DIR/summary.env"
+  echo "spread_replicas_after=$(hpa_replicas pmd-app)" >> "$LOG_DIR/summary.env"
+  say "after spreading: replicas $before -> $(hpa_replicas pmd-app) (no flapping between ${t_in}% and ${t_out}%)"
   tg stats | jq -c '.backends[] | {pod, ready, active, sessions, lost}'
 
-  banner "2d. load DROP: ${LOW_SESSIONS} sessions (existing sessions finish naturally)"
+  banner "2e. LOAD DROP: ${LOW_SESSIONS} sessions x ${LOW_PPS} pps -> C0 < ${t_in}% on all vCPUs -> scale-in"
   mark t_load_drop
-  tg load --sessions "$LOW_SESSIONS"
-  say "expect: HPA waits ${SCALE_DOWN_WINDOW}s (stabilization), then removes 1 pod / 30s; each victim drains before exit"
+  tg load --sessions "$LOW_SESSIONS" --pps "$LOW_PPS"
+  wait_until 180 5 "C0 below ${t_in}% on every vCPU of every pod (signal 0)" \
+    bash -c "[[ \"\$(kubectl --context kind-$CLUSTER get --raw '/api/v1/namespaces/monitoring/services/prometheus-server:80/proxy/api/v1/query?query=pmd:scaling_signal%7Bapp%3D%22pmd-app%22%7D' | jq -r '.data.result[0].value[1] // empty')\" == 0 ]]"
+  mark t_c0_below
+  signal_state
+  say "expect: HPA waits ${SCALE_DOWN_WINDOW}s (stabilization), then removes 1 pod / 30s down to minReplicas=$MIN_REPLICAS; each victim drains before exit"
   start=$SECONDS
+  local first_in=""
   until fully_scaled_in; do
+    [[ -z "$first_in" ]] && (( $(hpa_desired || echo 99) < VF_POOL )) && { first_in=1; mark t_first_scale_in; say "first scale-in decision $((SECONDS - start))s after C0 fell below ${t_in}%"; }
     (( SECONDS - start > SCALE_DOWN_WINDOW + 600 )) && { say "scale-in did not complete"; break; }
     sleep 15
   done
-  say "scale-in finished $((SECONDS - start))s after load drop"
+  say "scale-in finished $((SECONDS - start))s after C0 fell below ${t_in}%"
   sleep 10
   collect_evidence
 }
@@ -236,11 +294,14 @@ export_series() { # Prometheus range queries -> $LOG_DIR/prom/*.json (input for 
   mkdir -p "$LOG_DIR/prom"
   local -A q=(
     [cpu]='sum by (pod) (rate(container_cpu_usage_seconds_total{namespace="hpa-poc",container=~"pmd|testpmd"}[1m]))'
+    [util]='pmd:pod_cpu_util:percent{app="pmd-app"}'
+    [c0max]='pmd:pod_c0_max_vcpu:percent{app="pmd-app"}'
+    [signal]='pmd:scaling_signal{app="pmd-app"}'
     [pps]='sum by (pod) (rate(pmd_rx_packets_total{namespace="hpa-poc"}[30s]))'
     [sessions]='sum by (pod) (pmd_active_sessions{namespace="hpa-poc"})'
-    [pods_ready]='sum(pmd_ready{namespace="hpa-poc"})'
+    [pods_ready]='sum(pmd_ready{namespace="hpa-poc",app="pmd-app"})'
     [pods_testpmd]='count(count_over_time(container_cpu_usage_seconds_total{namespace="hpa-poc",container="testpmd"}[20s]))'
-    [pods_draining]='sum(pmd_draining{namespace="hpa-poc"})'
+    [pods_draining]='sum(pmd_draining{namespace="hpa-poc",app="pmd-app"})'
     [lost]='sum(tg_lost_packets_total{namespace="hpa-poc"})'
     [rejected]='sum(tg_sessions_rejected_total{namespace="hpa-poc"})'
   )
@@ -248,6 +309,10 @@ export_series() { # Prometheus range queries -> $LOG_DIR/prom/*.json (input for 
     k get --raw "/api/v1/namespaces/monitoring/services/prometheus-server:80/proxy/api/v1/query_range?query=$(jq -rn --arg q "${q[$name]}" '$q|@uri')&start=$start&end=$end&step=5" \
       > "$LOG_DIR/prom/$name.json" || true
   done
+  k get --raw "/api/v1/namespaces/monitoring/services/prometheus-server:80/proxy/api/v1/query_range?query=$(jq -rn --arg q 'pmd:vcpu_c0:percent{app="pmd-app"}' '$q|@uri')&start=$start&end=$end&step=5" \
+    > "$LOG_DIR/prom/vcpu_c0.json" || true
+  [[ -s "$LOG_DIR/replicas.tsv" ]] && jq -Rn '{data: {result: [{metric: {}, values: [inputs | split(" ") | [(.[0] | tonumber), .[1]]]}]}}' \
+    < "$LOG_DIR/replicas.tsv" > "$LOG_DIR/prom/replicas.json"
   local py=${PLOT_PYTHON:-python3}
   if "$py" -c 'import matplotlib' 2>/dev/null; then
     "$py" "$ROOT/tools/plot_evidence.py" "$LOG_DIR" && say "chart: $LOG_DIR/hpa-dpdk-demo.png"
@@ -260,8 +325,10 @@ collect_evidence() {
   banner "EVIDENCE"
   cleanup_bg; BG_PIDS=()
   mark t_end
-  k -n "$NS" get events --field-selector involvedObject.kind=HorizontalPodAutoscaler,involvedObject.name=pmd-app \
-    -o custom-columns=TIME:.lastTimestamp,REASON:.reason,MESSAGE:.message > "$LOG_DIR/hpa-events-pmd-app.txt" || true
+  local since; since=$(date -u -d "@$(grep -m1 '^t_part2_start=' "$LOG_DIR/summary.env" | cut -d= -f2)" +%FT%TZ)
+  k -n "$NS" get events --field-selector involvedObject.kind=HorizontalPodAutoscaler,involvedObject.name=pmd-app -o json \
+    | jq -r --arg since "$since" '["TIME","REASON","MESSAGE"], (.items | sort_by(.lastTimestamp)[] | select(.lastTimestamp >= $since) | [.lastTimestamp, .reason, .message]) | @tsv' \
+    > "$LOG_DIR/hpa-events-pmd-app.txt" || true
   echo "HPA scaling events (pmd-app):"; sed 's/^/  /' "$LOG_DIR/hpa-events-pmd-app.txt"
   echo
   local stats; stats=$(tg stats)
@@ -299,9 +366,15 @@ collect_evidence() {
   } >> "$LOG_DIR/summary.env"
   echo
   cat "$LOG_DIR/summary.env"
-  local verdict=0
-  if [[ "$lost" == "0" && "$rejected" == "0" && "$forced" == "0" && "$MAX_SEEN" -ge 3 && "$(hpa_replicas pmd-app)" == "1" && "$drained" -ge 1 ]]; then
-    say "PART 2 RESULT: PASS - scaled 1 -> $MAX_SEEN -> 1 on PPS/sessions; $drained pods drained; 0 packets lost, 0 sessions rejected/forced"
+  # shellcheck disable=SC1090
+  source <(grep -E '^(scale_|hot_spot_|spread_|part2_idle|irq_)' "$LOG_DIR/summary.env")
+  local verdict=0 hot_ok spread_ok
+  hot_ok=$(awk -v a="${hot_spot_avg_util:-999}" -v m="${hot_spot_max_util:-0}" -v t="${scale_out_threshold:-60}" 'BEGIN {print (a < t && m > t) ? 1 : 0}')
+  spread_ok=$([[ "${spread_replicas_before:-x}" == "${spread_replicas_after:-y}" ]] && echo 1 || echo 0)
+  echo "check_idle_floor=$([[ "${part2_idle_replicas:-}" == "$MIN_REPLICAS" ]] && echo 1 || echo 0) check_hot_spot_max_not_avg=$hot_ok check_spread_hold=$spread_ok check_irq_cpu_hpa_idle=$([[ "${irq_cpu_hpa_replicas_at_idle:-}" == "1" ]] && echo 1 || echo 0)"
+  if [[ "$lost" == "0" && "$rejected" == "0" && "$forced" == "0" && "$MAX_SEEN" -ge 3 && "$(hpa_replicas pmd-app)" == "$MIN_REPLICAS" && "$drained" -ge 1 \
+        && "${part2_idle_replicas:-}" == "$MIN_REPLICAS" && "$hot_ok" == "1" && "$spread_ok" == "1" && "${irq_cpu_hpa_replicas_at_idle:-}" == "1" ]]; then
+    say "PART 2 RESULT: PASS - idle held at $MIN_REPLICAS; one hot pod (avg ${hot_spot_avg_util}% / max ${hot_spot_max_util}%) scaled $MIN_REPLICAS -> $MAX_SEEN; spread held; C0 < ${scale_in_threshold}% on all vCPUs scaled in to $MIN_REPLICAS; $drained pods drained; 0 packets lost, 0 sessions rejected/forced"
   else
     say "PART 2 RESULT: FAIL - see $LOG_DIR"
     verdict=1

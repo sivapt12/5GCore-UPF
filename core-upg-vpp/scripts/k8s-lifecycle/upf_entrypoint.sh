@@ -5,12 +5,16 @@
 #
 # Replaces the out-of-band flow (k8s_upf_runner.py -> kubectl exec
 # launch_upf.sh) which never reaches pods created later by an HPA:
-#   1. discover the SR-IOV VF PCI addresses injected by the device plugin
-#   2. discover the exclusive CPUs granted by the static CPU manager
-#   3. generate the UPF CLI config + VPP startup.conf with the existing
-#      vpp_upf_config.sh / generate_vpp_conf.sh
-#   4. start the control API (eth0) and VPP, then wait
-#   5. on SIGTERM (sent after the preStop drain), stop VPP cleanly
+#   1. discover the ConnectX-7 N4/N6 VF PCI addresses injected by the device
+#      plugin and check the mlx5 bifurcated prerequisites (mlx5_core bound,
+#      RDMA device + uverbs visible in the pod)
+#   2. read the per-replica N3/N4/N6 addresses from the Multus
+#      network-status annotation (downward API file)
+#   3. discover the exclusive CPUs granted by the static CPU manager
+#   4. generate startup.conf + UPF CLI with upf_k8s_vpp_conf.sh
+#   5. start the control API (eth0) and VPP; once VPP has created tap3,
+#      wire it to the n3-net macvlan (tc mirred, both directions)
+#   6. on SIGTERM (sent after the preStop drain), stop VPP cleanly
 # ============================================================
 set -euo pipefail
 
@@ -18,23 +22,53 @@ SCRIPTS=${UPF_SCRIPTS:-/5gupf/scripts}
 LC_DIR="$SCRIPTS/k8s-lifecycle"
 RUN_DIR=${UPF_RUN_DIR:-/run/vpp}
 POD_ID=${UPF_POD_ID:-}
-PMD_MGMT=${UPF_PMD_MGMT:-off}
-N3_RESOURCE=${UPF_N3_RESOURCE:-intel.com/mlx_vf_n3_dpdk}
-N6_RESOURCE=${UPF_N6_RESOURCE:-intel.com/mlx_vf_n6_dpdk}
+N4_RESOURCE=${UPF_N4_RESOURCE:-openshift.io/mlx_vf_n4_dpdk}
+N6_RESOURCE=${UPF_N6_RESOURCE:-openshift.io/mlx_vf_n6_dpdk}
+NET_STATUS=${UPF_NETWORK_STATUS_FILE:-/etc/podinfo/network-status}
+N3_IF=${UPF_N3_IF:-n3-net}
+N4_IF=${UPF_N4_IF:-n4-net}
+N6_IF=${UPF_N6_IF:-n6-net}
 
 log() { echo "$(date -u '+%F %T') upf-entrypoint: $*"; }
+die() { log "ERROR: $*" >&2; exit 1; }
 
-# intel.com/mlx_vf_n3_dpdk -> PCIDEVICE_INTEL_COM_MLX_VF_N3_DPDK
+# openshift.io/mlx_vf_n4_dpdk -> PCIDEVICE_OPENSHIFT_IO_MLX_VF_N4_DPDK
 pci_env_for() { echo "PCIDEVICE_$(echo "$1" | tr '[:lower:]./-' '[:upper:]___')"; }
 
 pci_for() {
   local var; var=$(pci_env_for "$1")
   local val=${!var:-}
-  if [[ -z "$val" ]]; then
-    log "ERROR: $var not set; is the SR-IOV device plugin allocating $1?"
-    exit 1
-  fi
+  [[ -n "$val" ]] || die "$var not set; is the SR-IOV device plugin allocating $1?"
   echo "${val%%,*}"
+}
+
+# mlx5 bifurcated: the VF must stay on mlx5_core and expose its RDMA device
+# (DPDK opens it through libibverbs); vfio-pci/uio would break the mlx5 PMD.
+check_mlx5_vf() {
+  local pci=$1 drv rdma
+  drv=$(basename "$(readlink -f "/sys/bus/pci/devices/$pci/driver")" 2>/dev/null || true)
+  [[ "$drv" == "mlx5_core" ]] || die "$pci bound to '${drv:-none}', expected mlx5_core (deviceType netdevice + isRdma)"
+  rdma=$(ls "/sys/bus/pci/devices/$pci/infiniband" 2>/dev/null | head -1 || true)
+  [[ -n "$rdma" ]] || die "$pci has no RDMA device (mlx5_ib loaded? isRdma: true? rdmaMode exclusive?)"
+  compgen -G "/dev/infiniband/uverbs*" >/dev/null || die "no /dev/infiniband/uverbs* in the pod (device plugin isRdma mount missing)"
+  echo "$rdma"
+}
+
+# network-status -> "<ip>/<prefix> <mac>" of the attachment with that interface
+net_attr() {
+  python3 - "$NET_STATUS" "$1" <<'EOF'
+import json, sys
+path, ifname = sys.argv[1], sys.argv[2]
+for net in json.load(open(path)):
+    if net.get("interface") == ifname and net.get("ips"):
+        print(net["ips"][0], net.get("mac", ""))
+        sys.exit(0)
+sys.exit(1)
+EOF
+}
+
+cidr_of() { # kernel prefix length for an address configured by IPAM
+  ip -o -4 addr show dev "$1" | awk '{print $4}' | head -1
 }
 
 expand_cpus() {
@@ -55,28 +89,48 @@ join() { local IFS=,; echo "$*"; }
 mkdir -p "$RUN_DIR"
 rm -f "$RUN_DIR/draining" "$RUN_DIR/drained"
 
-PCI_N3=$(pci_for "$N3_RESOURCE")
+PCI_N4=$(pci_for "$N4_RESOURCE")
 PCI_N6=$(pci_for "$N6_RESOURCE")
+RDMA_N4=$(check_mlx5_vf "$PCI_N4")
+RDMA_N6=$(check_mlx5_vf "$PCI_N6")
+printf '%s %s %s\n' "$PCI_N4" "$N4_IF" "$RDMA_N4" > "$RUN_DIR/vf_n4"
+printf '%s %s %s\n' "$PCI_N6" "$N6_IF" "$RDMA_N6" > "$RUN_DIR/vf_n6"
 
-# Same split as k8s_pod_app_launcher.py: first CPU = VPP main core, the rest
-# split evenly between N3 and N6 workers (one RX queue per worker).
+[[ -f "$NET_STATUS" ]] || die "$NET_STATUS missing (downward API volume of k8s.v1.cni.cncf.io/network-status)"
+read -r N3_IP N3_MAC < <(net_attr "$N3_IF") || die "no address for $N3_IF in network-status"
+read -r N4_IP _ < <(net_attr "$N4_IF") || die "no address for $N4_IF in network-status"
+read -r N6_IP _ < <(net_attr "$N6_IF") || die "no address for $N6_IF in network-status"
+N3_CIDR=$(cidr_of "$N3_IF"); N4_CIDR=$(cidr_of "$N4_IF"); N6_CIDR=$(cidr_of "$N6_IF")
+N3_CIDR=${N3_CIDR:-$N3_IP/24}; N4_CIDR=${N4_CIDR:-$N4_IP/24}; N6_CIDR=${N6_CIDR:-$N6_IP/24}
+N3_MAC=${N3_MAC:-$(cat "/sys/class/net/$N3_IF/address")}
+
+# VPP owns the addresses. The kernel netdevs keep link only: n3-net is the
+# macvlan feeding tap3, n4-net/n6-net are the mlx5 VF netdevs whose traffic
+# the DPDK mlx5 PMD steers to its own queues.
+for ifc in "$N3_IF" "$N4_IF" "$N6_IF"; do
+  ip addr flush dev "$ifc"
+  ip link set "$ifc" up
+done
+sysctl -qw "net.ipv6.conf.$N3_IF.disable_ipv6=1" || true
+echo "$N3_CIDR $N3_MAC" > "$RUN_DIR/n3"
+
+# Same split as k8s_pod_app_launcher.py: first CPU = VPP main core, all
+# others are workers; each worker polls one N6 queue and one tap3 queue.
 CPUSET=$(cat /sys/fs/cgroup/cpuset.cpus.effective 2>/dev/null || cat /sys/fs/cgroup/cpuset/cpuset.effective_cpus)
 read -ra CPUS <<< "$(expand_cpus "$CPUSET")"
-if (( ${#CPUS[@]} < 3 )); then
-  log "ERROR: need >= 3 exclusive CPUs, got '${CPUSET}' (static CPU manager + Guaranteed QoS?)"
-  exit 1
-fi
+(( ${#CPUS[@]} >= 2 )) || die "need >= 2 exclusive CPUs, got '${CPUSET}' (static CPU manager + Guaranteed QoS?)"
 MAIN_CORE=${CPUS[0]}
-REST=("${CPUS[@]:1}")
-HALF=$(( ${#REST[@]} / 2 ))
-WORKERS_N3=$(join "${REST[@]:0:$HALF}")
-WORKERS_N6=$(join "${REST[@]:$HALF}")
-echo $(( ${#REST[@]} )) > "$RUN_DIR/expected_workers"
+WORKERS=$(join "${CPUS[@]:1}")
+echo $(( ${#CPUS[@]} - 1 )) > "$RUN_DIR/expected_workers"
 
-log "N3=$PCI_N3 N6=$PCI_N6 main=$MAIN_CORE n3_workers=$WORKERS_N3 n6_workers=$WORKERS_N6 pmd_mgmt=$PMD_MGMT"
+log "N3 tap3<-$N3_IF $N3_CIDR mac $N3_MAC | N4 $PCI_N4 ($RDMA_N4) $N4_CIDR | N6 $PCI_N6 ($RDMA_N6) $N6_CIDR | main=$MAIN_CORE workers=$WORKERS rx_mode=${UPF_RX_MODE:-polling} pmd_mgmt=${UPF_PMD_MGMT:-off}"
 
-"$SCRIPTS/vpp/vpp_upf_config.sh" generate "$POD_ID"
-"$SCRIPTS/vpp/generate_vpp_conf.sh" "$POD_ID" "$PCI_N3" "$PCI_N6" "$WORKERS_N3" "$WORKERS_N6" "$MAIN_CORE" "$PMD_MGMT"
+POD_ID="$POD_ID" PCI_N4="$PCI_N4" PCI_N6="$PCI_N6" MAIN_CORE="$MAIN_CORE" WORKERS="$WORKERS" \
+RX_MODE="${UPF_RX_MODE:-polling}" PMD_MGMT="${UPF_PMD_MGMT:-off}" NODE_ID="${UPF_NODE_ID:-}" \
+N3_CIDR="$N3_CIDR" N3_MAC="$N3_MAC" N3_GW="${UPF_N3_GW:-192.168.72.1}" \
+N4_CIDR="$N4_CIDR" N4_GW="${UPF_N4_GW:-192.168.70.1}" \
+N6_CIDR="$N6_CIDR" N6_GW="${UPF_N6_GW:-192.168.73.1}" \
+  "$LC_DIR/upf_k8s_vpp_conf.sh"
 
 python3 "$LC_DIR/upf_ctl_api.py" &
 CTL_PID=$!
@@ -84,6 +138,26 @@ CTL_PID=$!
 vpp -c "/etc/startup${POD_ID}.conf" &
 VPP_PID=$!
 log "VPP started pid=$VPP_PID; readiness gated by upf_ready.sh"
+
+# L2 wire between the macvlan and VPP's tap: frames are redirected at tc
+# ingress in both directions, so the kernel neither routes nor answers ARP
+# for the N3 address (tap3 has the macvlan's MAC and the N3 address).
+wire_n3() {
+  for _ in $(seq 1 120); do
+    [[ -d /sys/class/net/vpp-n3 ]] && break
+    sleep 1
+  done
+  [[ -d /sys/class/net/vpp-n3 ]] || { log "ERROR: VPP did not create vpp-n3"; return 1; }
+  ip link set vpp-n3 up
+  for pair in "$N3_IF vpp-n3" "vpp-n3 $N3_IF"; do
+    set -- $pair
+    tc qdisc replace dev "$1" clsact
+    tc filter replace dev "$1" ingress pref 1 matchall action mirred egress redirect dev "$2"
+  done
+  touch "$RUN_DIR/n3_wired"
+  log "N3: $N3_IF <-> vpp-n3 wired (tc mirred)"
+}
+wire_n3 &
 
 shutdown() {
   log "SIGTERM: stopping VPP (preStop drain has already run)"

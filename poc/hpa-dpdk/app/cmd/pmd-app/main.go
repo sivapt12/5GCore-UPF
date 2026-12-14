@@ -5,7 +5,12 @@
 //   - phased start-up (EAL init -> VF bind -> mempool populate -> workers),
 //     with /readyz failing until every phase is done;
 //   - worker threads pinned to OS threads that busy-poll non-blocking UDP
-//     sockets (SO_REUSEPORT ~= RSS queues), so CPU is ~100% even at 0 PPS;
+//     sockets (SO_REUSEPORT ~= RSS queues), so CPU is ~100% even at 0 PPS
+//     (RX_MODE=interrupt blocks in recv instead, like VPP adaptive/interrupt
+//     rx-mode, so cgroup CPU follows load);
+//   - per worker thread (vCPU) accounting of thread CPU time and of the CPU
+//     time spent on packet work, from which Prometheus derives the per-vCPU
+//     C0 / useful utilisation that drives the HPA;
 //   - a session table (one session ~= one PDU session / GTP-U tunnel);
 //   - a control API with a drain mode that stops admitting new sessions
 //     while existing ones are served until they finish;
@@ -30,6 +35,7 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
+	"unsafe"
 
 	"github.com/AMDEPYC/5GCore-UPF/poc/hpa-dpdk/app/internal/kube"
 	"github.com/AMDEPYC/5GCore-UPF/poc/hpa-dpdk/app/internal/promtext"
@@ -49,6 +55,8 @@ type config struct {
 	podName, podNS string
 	statsLogEvery  time.Duration
 	drainLogEvery  time.Duration
+	workPerPacket  time.Duration
+	polling        bool
 }
 
 func envStr(k, d string) string {
@@ -87,6 +95,8 @@ func loadConfig() config {
 		podNS:         kube.Namespace(),
 		statsLogEvery: envDur("STATS_LOG_EVERY", 10*time.Second),
 		drainLogEvery: envDur("DRAIN_LOG_EVERY", 2*time.Second),
+		workPerPacket: envDur("WORK_PER_PACKET", 0),
+		polling:       envStr("RX_MODE", "polling") != "interrupt",
 	}
 }
 
@@ -99,7 +109,32 @@ type worker struct {
 	busyPolls  atomic.Uint64
 	seqGaps    atomic.Uint64
 	rejected   atomic.Uint64
+	busyNs     atomic.Int64
+	tid        atomic.Int32
 	_          [64]byte
+}
+
+// threadCPUNs returns the calling OS thread's CPU time
+// (CLOCK_THREAD_CPUTIME_ID); workers are locked to their thread.
+func threadCPUNs() int64 {
+	var ts syscall.Timespec
+	syscall.Syscall(syscall.SYS_CLOCK_GETTIME, 3, uintptr(unsafe.Pointer(&ts)), 0)
+	return ts.Nano()
+}
+
+// cpuNs is the worker thread's total on-CPU time from schedstat, readable
+// from any thread.
+func (w *worker) cpuNs() int64 {
+	b, err := os.ReadFile(fmt.Sprintf("/proc/self/task/%d/schedstat", w.tid.Load()))
+	if err != nil {
+		return 0
+	}
+	f := strings.Fields(string(b))
+	if len(f) == 0 {
+		return 0
+	}
+	v, _ := strconv.ParseInt(f[0], 10, 64)
+	return v
 }
 
 type session struct {
@@ -186,7 +221,8 @@ func (a *app) markPhase(name, msg string, args ...any) {
 
 func (a *app) run() {
 	cfg := a.cfg
-	log.Printf("pmd-app starting pod=%s workers=%d data_port=udp/%d mgmt=%s", cfg.podName, cfg.workers, cfg.dataPort, cfg.mgmtAddr)
+	log.Printf("pmd-app starting pod=%s workers=%d rx_mode=%s work_per_packet=%s data_port=udp/%d mgmt=%s",
+		cfg.podName, cfg.workers, map[bool]string{true: "polling", false: "interrupt"}[cfg.polling], cfg.workPerPacket, cfg.dataPort, cfg.mgmtAddr)
 
 	srv := &http.Server{Addr: cfg.mgmtAddr, Handler: a.routes()}
 	go func() {
@@ -205,7 +241,7 @@ func (a *app) run() {
 
 	// Phase 2: "VF bind" = open one RX queue (socket) per worker.
 	for i := 0; i < cfg.workers; i++ {
-		fd, err := openQueue(cfg.dataPort)
+		fd, err := openQueue(cfg.dataPort, cfg.polling)
 		if err != nil {
 			log.Fatalf("vf_bind: queue %d: %v", i, err)
 		}
@@ -269,10 +305,18 @@ func (a *app) remainingDrain() time.Duration {
 	return d
 }
 
-func openQueue(port int) (int, error) {
-	fd, err := syscall.Socket(syscall.AF_INET, syscall.SOCK_DGRAM|syscall.SOCK_NONBLOCK|syscall.SOCK_CLOEXEC, 0)
+func openQueue(port int, polling bool) (int, error) {
+	typ := syscall.SOCK_DGRAM | syscall.SOCK_CLOEXEC
+	if polling {
+		typ |= syscall.SOCK_NONBLOCK
+	}
+	fd, err := syscall.Socket(syscall.AF_INET, typ, 0)
 	if err != nil {
 		return -1, err
+	}
+	if !polling {
+		tv := syscall.Timeval{Usec: 200000}
+		syscall.SetsockoptTimeval(fd, syscall.SOL_SOCKET, syscall.SO_RCVTIMEO, &tv)
 	}
 	const soReusePort = 0xf
 	if err := syscall.SetsockoptInt(fd, syscall.SOL_SOCKET, soReusePort, 1); err != nil {
@@ -285,29 +329,44 @@ func openQueue(port int) (int, error) {
 	return fd, nil
 }
 
-// poll is the PMD loop: never blocks, never sleeps.
+// poll is the PMD loop. In polling mode it never blocks or sleeps; in
+// interrupt mode recv blocks (200ms timeout) until a packet arrives.
+// Thread-CPU time spent handling a packet, including WORK_PER_PACKET (the
+// modelled GTP-U/PDR processing cost), is accounted as busy time.
 func (a *app) poll(w *worker, started *sync.WaitGroup) {
 	defer a.workersWG.Done()
 	runtime.LockOSThread()
+	w.tid.Store(int32(syscall.Gettid()))
 	buf := a.pool[w.id*2048 : w.id*2048+2048]
 	out := make([]byte, proto.Size)
+	flags := 0
+	if a.cfg.polling {
+		flags = syscall.MSG_DONTWAIT
+	}
+	work := a.cfg.workPerPacket.Nanoseconds()
 	started.Done()
 	var p proto.Packet
 	for !a.stop.Load() {
-		n, from, err := syscall.Recvfrom(w.fd, buf, syscall.MSG_DONTWAIT)
+		n, from, err := syscall.Recvfrom(w.fd, buf, flags)
 		if err != nil {
-			w.emptyPolls.Add(1)
+			if a.cfg.polling {
+				w.emptyPolls.Add(1)
+			}
 			continue
 		}
+		t0 := threadCPUNs()
 		w.busyPolls.Add(1)
 		if p.Unmarshal(buf[:n]) != nil {
 			continue
 		}
 		w.rxPackets.Add(1)
+		for work > 0 && threadCPUNs()-t0 < work {
+		}
 		reply := a.handle(w, &p)
 		if syscall.Sendto(w.fd, reply.Marshal(out), 0, from) == nil {
 			w.txPackets.Add(1)
 		}
+		w.busyNs.Add(threadCPUNs() - t0)
 	}
 }
 
@@ -395,17 +454,42 @@ func (a *app) ppsMeter() {
 	}
 }
 
+// vcpuC0 mirrors the Prometheus recording rule: polling mode uses the
+// useful-work share of the worker's CPU time (the core itself never leaves
+// C0), interrupt mode uses on-CPU time over wall time.
+func vcpuC0(polling bool, busyNs, cpuNs, wallNs int64) float64 {
+	switch {
+	case polling && cpuNs > 0:
+		return 100 * float64(busyNs) / float64(cpuNs)
+	case !polling && wallNs > 0:
+		return 100 * float64(cpuNs) / float64(wallNs)
+	}
+	return 0
+}
+
 func (a *app) statsLogger() {
 	var lastEmpty uint64
+	lastBusy := make([]int64, len(a.workers))
+	lastCPU := make([]int64, len(a.workers))
+	lastT := time.Now()
 	for range time.Tick(a.cfg.statsLogEvery) {
 		_, _, empty, _, _, _ := a.totals()
 		eps := float64(empty-lastEmpty) / a.cfg.statsLogEvery.Seconds()
 		lastEmpty = empty
+		now := time.Now()
+		wall := now.Sub(lastT).Nanoseconds()
+		lastT = now
+		var c0 []string
+		for i, w := range a.workers {
+			busy, cpu := w.busyNs.Load(), w.cpuNs()
+			c0 = append(c0, fmt.Sprintf("%.2f%%", vcpuC0(a.cfg.polling, busy-lastBusy[i], cpu-lastCPU[i], wall)))
+			lastBusy[i], lastCPU[i] = busy, cpu
+		}
 		if a.draining.Load() {
 			continue
 		}
-		log.Printf("stats: ready=%t active_sessions=%d rx_pps=%d empty_polls_per_s=%.0f (PMD spins even when idle)",
-			a.ready.Load(), a.active.Load(), a.rxPPS.Load(), eps)
+		log.Printf("stats: ready=%t active_sessions=%d rx_pps=%d empty_polls_per_s=%.0f vcpu_c0=[%s]",
+			a.ready.Load(), a.active.Load(), a.rxPPS.Load(), eps, strings.Join(c0, " "))
 	}
 }
 
@@ -579,6 +663,7 @@ func (a *app) metrics(w http.ResponseWriter, r *http.Request) {
 	p := promtext.New(w)
 	p.Gauge("pmd_ready", "1 when EAL, VF bind, mempool and workers are up and not draining.", nil, b2f(a.ready.Load() && !a.draining.Load()))
 	p.Gauge("pmd_draining", "1 while in drain mode.", nil, b2f(a.draining.Load()))
+	p.Gauge("pmd_rx_mode_polling", "1 = busy-poll workers (cgroup CPU pinned at 100%), 0 = interrupt mode.", nil, b2f(a.cfg.polling))
 	for _, ph := range phaseOrder {
 		_, ok := a.phases.Load(ph)
 		p.Gauge("pmd_init_phase_complete", "Init phase completion.", map[string]string{"phase": ph}, b2f(ok))
@@ -591,6 +676,8 @@ func (a *app) metrics(w http.ResponseWriter, r *http.Request) {
 		p.Counter("pmd_busy_polls_total", "Polls that returned a packet.", l, float64(wk.busyPolls.Load()))
 		p.Counter("pmd_rx_seq_gaps_total", "Sequence gaps observed on ingress (packets lost before the app).", l, float64(wk.seqGaps.Load()))
 		p.Counter("pmd_rejected_new_session_packets_total", "Packets for new sessions refused while draining.", l, float64(wk.rejected.Load()))
+		p.Counter("pmd_worker_cpu_seconds_total", "On-CPU time of the worker thread (one vCPU).", l, float64(wk.cpuNs())/1e9)
+		p.Counter("pmd_worker_busy_seconds_total", "Worker thread CPU time spent on packet work (useful CPU).", l, float64(wk.busyNs.Load())/1e9)
 	}
 	for i, q := range udpQueueStats(a.cfg.dataPort) {
 		l := map[string]string{"queue": strconv.Itoa(i)}

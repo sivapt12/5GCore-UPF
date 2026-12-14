@@ -7,7 +7,10 @@ server fronts the local VPP CLI socket for Kubernetes and external tooling:
   GET  /healthz              liveness (VPP CLI answers)
   GET  /readyz               200 only if upf_ready.sh passes; 503 while draining
   GET  /status               JSON state
-  GET  /metrics              upf_active_sessions, upf_draining, upf_ready
+  GET  /metrics              upf_active_sessions, upf_draining, upf_ready,
+                             per-worker busy/total clocks (useful CPU / C0
+                             fallback), rx-mode, N3 kernel tap/macvlan
+                             counters, ConnectX-7 VF ethtool + RDMA counters
   POST /drain[?wait=true&timeout=600]
                              enter drain mode: readiness -> 503, run the
                              upstream deregistration hooks (drain.d/*), then
@@ -32,6 +35,17 @@ HOOK_DIR = os.environ.get("UPF_DRAIN_HOOK_DIR", f"{LC_DIR}/drain.d")
 PORT = int(os.environ.get("UPF_CTL_PORT", "8080"))
 SESSION_RE = re.compile(os.environ.get("UPF_SESSION_REGEX", r"CP F-SEID"))
 DRAIN_TIMEOUT = int(os.environ.get("UPF_DRAIN_TIMEOUT", "600"))
+STATS_SOCK = os.environ.get("UPF_STATS_SOCK", f"{RUN_DIR}/stats.sock")
+RX_MODE = os.environ.get("UPF_RX_MODE", "polling")
+PMD_MGMT = os.environ.get("UPF_PMD_MGMT", "off").lower() in ("on", "enable", "yes", "true")
+# Polling input nodes: their clocks on empty polls are the idle part of a
+# worker's loop. Everything else a worker runs is packet work.
+INPUT_NODES = set(os.environ.get("UPF_POLL_INPUT_NODES", "dpdk-input,virtio-input,memif-input,session-queue").split(","))
+N3_KERNEL_IFS = os.environ.get("UPF_N3_KERNEL_IFS", "n3-net,vpp-n3").split(",")
+VF_ETHTOOL_RE = re.compile(os.environ.get(
+    "UPF_VF_ETHTOOL_REGEX",
+    r"^((rx|tx)_vport_(unicast|multicast|broadcast)_(packets|bytes)|rx_out_of_buffer|rx_wqe_err|tx_queue_dropped)$"))
+SAMPLE_EVERY = float(os.environ.get("UPF_METRICS_SAMPLE_SECONDS", "5"))
 
 _cache = {"t": 0.0, "sessions": -1}
 _lock = threading.Lock()
@@ -103,6 +117,145 @@ def wait_drained(timeout):
     return False
 
 
+RUNTIME_HDR = re.compile(r"^Thread (\d+) (\S+) \(lcore (\d+)\)")
+_metrics = {"text": "", "busy_source": "none"}
+_papi = {"stats": None}
+
+
+def worker_clocks_papi():
+    """{thread: (name, lcore, busy_clocks, total_clocks)} from the stats segment
+    (/sys/node/clocks needs statseg { per-node-counters on })."""
+    from vpp_papi.vpp_stats import VPPStats  # noqa: needs VPP's python API in the image
+    if _papi["stats"] is None:
+        st = VPPStats(socketname=STATS_SOCK)
+        st.connect()
+        _papi["stats"] = st
+    st = _papi["stats"]
+    names = st["/sys/node/names"]
+    clocks = st["/sys/node/clocks"]
+    lcores = _papi.setdefault("lcores", thread_lcores())
+    out = {}
+    for t, per_node in enumerate(clocks):
+        if t == 0 or t not in lcores:
+            continue
+        total = busy = 0
+        for i, c in enumerate(per_node):
+            total += c
+            if names[i] not in INPUT_NODES:
+                busy += c
+        out[t] = (lcores[t][0], lcores[t][1], busy, total)
+    return out
+
+
+def thread_lcores():
+    rc, out = vppctl("show", "runtime", timeout=10)
+    res = {}
+    for line in out.splitlines():
+        m = RUNTIME_HDR.match(line)
+        if m:
+            res[int(m.group(1))] = (m.group(2), m.group(3))
+    return res
+
+
+def worker_clocks_cli():
+    """Fallback: rebuild cumulative clocks from `show runtime` (Clocks column
+    is clocks per vector, or per call when the node saw no vectors)."""
+    rc, out = vppctl("show", "runtime", timeout=10)
+    if rc != 0:
+        return {}
+    res, cur = {}, None
+    for line in out.splitlines():
+        m = RUNTIME_HDR.match(line)
+        if m:
+            t = int(m.group(1))
+            cur = None if t == 0 else t
+            if cur is not None:
+                res[cur] = [m.group(2), m.group(3), 0.0, 0.0]
+            continue
+        f = line.split()
+        if cur is None or len(f) < 7 or not f[2].isdigit():
+            continue
+        try:
+            calls, vectors, clk = int(f[2]), int(f[3]), float(f[5])
+        except ValueError:
+            continue
+        total = clk * (vectors if vectors else calls)
+        res[cur][3] += total
+        if f[0] not in INPUT_NODES:
+            res[cur][2] += total
+    return {t: tuple(v) for t, v in res.items()}
+
+
+def read_int(path):
+    try:
+        with open(path) as f:
+            return int(f.read().strip())
+    except (OSError, ValueError):
+        return None
+
+
+def kernel_if_lines():
+    out = []
+    for ifc in N3_KERNEL_IFS:
+        for stat, metric, direction in (("rx_packets", "packets", "rx"), ("tx_packets", "packets", "tx"),
+                                        ("rx_bytes", "bytes", "rx"), ("tx_bytes", "bytes", "tx"),
+                                        ("rx_dropped", "dropped", "rx"), ("tx_dropped", "dropped", "tx")):
+            v = read_int(f"/sys/class/net/{ifc}/statistics/{stat}")
+            if v is not None:
+                out.append(f'upf_n3_kernel_{metric}_total{{ifname="{ifc}",direction="{direction}"}} {v}')
+    return out
+
+
+def vf_lines():
+    out = []
+    for f in ("vf_n4", "vf_n6"):
+        try:
+            pci, ifname, rdma = open(f"{RUN_DIR}/{f}").read().split()
+        except (OSError, ValueError):
+            continue
+        try:
+            r = subprocess.run(["ethtool", "-S", ifname], capture_output=True, text=True, timeout=3)
+            for line in r.stdout.splitlines():
+                k, _, v = line.strip().partition(":")
+                if VF_ETHTOOL_RE.match(k) and v.strip().isdigit():
+                    out.append(f'upf_vf_ethtool_total{{ifname="{ifname}",stat="{k}"}} {v.strip()}')
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+        oob = read_int(f"/sys/bus/pci/devices/{pci}/infiniband/{rdma}/ports/1/hw_counters/out_of_buffer")
+        if oob is not None:
+            out.append(f'upf_vf_rdma_out_of_buffer_total{{ifname="{ifname}",rdma="{rdma}"}} {oob}')
+    return out
+
+
+def sampler():
+    while True:
+        lines = []
+        workers, source = {}, "none"
+        try:
+            workers, source = worker_clocks_papi(), "vpp_papi"
+        except Exception:  # noqa: vpp_papi missing or stats socket not up yet
+            _papi["stats"] = None
+            workers = worker_clocks_cli()
+            source = "show_runtime" if workers else "none"
+        lines.append("# TYPE upf_worker_clocks_total counter")
+        lines.append("# TYPE upf_worker_busy_clocks_total counter")
+        for _, (name, lcore, busy, total) in sorted(workers.items()):
+            lines.append(f'upf_worker_clocks_total{{thread="{name}",cpu="{lcore}"}} {total:.0f}')
+            lines.append(f'upf_worker_busy_clocks_total{{thread="{name}",cpu="{lcore}"}} {busy:.0f}')
+        lines.append(f'upf_busy_metrics_source{{source="{source}"}} 1')
+        polling = RX_MODE == "polling"
+        lines.append(f"upf_rx_mode_polling {int(polling)}")
+        lines.append(f"upf_pmd_mgmt_monitor {int(PMD_MGMT)}")
+        # Hardware C0 of the pinned cores only reflects load when idle
+        # workers actually leave C0: interrupt/adaptive rx-mode, or polling
+        # with pmd-mgmt monitor (MWAITX). A plain polling PMD is always C0.
+        lines.append(f"upf_c0_hw_valid {int((not polling) or PMD_MGMT)}")
+        lines += kernel_if_lines()
+        lines += vf_lines()
+        _metrics.update(text="\n".join(lines) + "\n", busy_source=source)
+        time.sleep(SAMPLE_EVERY)
+
+
 class Handler(BaseHTTPRequestHandler):
     def _send(self, code, body, ctype="application/json"):
         data = body if isinstance(body, bytes) else (json.dumps(body) + "\n").encode()
@@ -138,7 +291,7 @@ class Handler(BaseHTTPRequestHandler):
                 f"upf_draining {int(draining())}\n"
                 "# TYPE upf_ready gauge\n"
                 f"upf_ready {int(ok)}\n"
-            )
+            ) + _metrics["text"]
             self._send(200, body.encode(), "text/plain; version=0.0.4")
         else:
             self._send(404, {"error": "not found"})
@@ -165,5 +318,6 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    log(f"listening on :{PORT} (cli socket {SOCK})")
+    log(f"listening on :{PORT} (cli socket {SOCK}, rx_mode {RX_MODE}, pmd_mgmt {PMD_MGMT})")
+    threading.Thread(target=sampler, daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

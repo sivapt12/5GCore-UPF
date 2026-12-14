@@ -1,25 +1,38 @@
 # SriovNetwork objects make the operator render the Multus
-# NetworkAttachmentDefinitions sriov-n3-net / sriov-n6-net in the UPF
-# namespace, with the same names, resources and subnets as
-# manifests/sriov-crd.yaml. eth0 stays on the cluster CNI (management:
-# control API, metrics, PFCP via the tap/N4 path); n3-net/n6-net are the
-# DPDK data plane ("net1"/"net2" in generic Multus terms).
+# NetworkAttachmentDefinitions sriov-n4-net / sriov-n6-net in the UPF
+# namespace. eth0 stays on the cluster CNI (management: control API,
+# metrics); n4-net / n6-net are ConnectX-7 VFs driven by the DPDK mlx5 PMD;
+# N3 is a VPP tap behind the n3-macvlan NAD (network-attachment-definitions.yaml).
+#
+# trust on      : VPP sets promiscuous/allmulti and changes the VF MAC
+# spoofChk off  : VPP sources frames from addresses the PF did not assign
+# linkState     : enable = VF link up regardless of PF carrier state changes
+#                 seen by the kernel (auto would follow the PF)
+#
+# IPAM is whereabouts (cluster-wide allocation): every replica, on any node,
+# gets a unique N4 (PFCP) and N6 address. host-local would hand out the same
+# addresses on different nodes. The entrypoint reads the address from the
+# network-status annotation, removes it from the kernel VF netdev and
+# configures it on the VPP interface (mlx5 bifurcated: DPDK steers all VF
+# traffic to its own queues once the port starts).
 apiVersion: sriovnetwork.openshift.io/v1
 kind: SriovNetwork
 metadata:
-  name: sriov-n3-net
+  name: sriov-n4-net
   namespace: sriov-network-operator
 spec:
-  resourceName: mlx_vf_n3_dpdk
+  resourceName: mlx_vf_n4_dpdk
   networkNamespace: upf
   spoofChk: "off"
   trust: "on"
+  linkState: enable
   ipam: |
     {
-      "type": "host-local",
-      "subnet": "10.56.217.0/24",
-      "routes": [{"dst": "0.0.0.0/0"}],
-      "gateway": "10.56.217.1"
+      "type": "whereabouts",
+      "range": "192.168.70.0/24",
+      "range_start": "192.168.70.200",
+      "range_end": "192.168.70.239",
+      "gateway": "192.168.70.1"
     }
 ---
 apiVersion: sriovnetwork.openshift.io/v1
@@ -32,9 +45,12 @@ spec:
   networkNamespace: upf
   spoofChk: "off"
   trust: "on"
+  linkState: enable
   ipam: |
     {
-      "type": "host-local",
-      "subnet": "10.56.218.0/24",
-      "gateway": "10.56.218.1"
+      "type": "whereabouts",
+      "range": "192.168.73.0/24",
+      "range_start": "192.168.73.200",
+      "range_end": "192.168.73.239",
+      "gateway": "192.168.73.1"
     }

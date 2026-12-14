@@ -1,0 +1,82 @@
+# SR-IOV Network Operator policies for the production NIC: NVIDIA ConnectX-7
+# (PF 15b3:1021, VF 15b3:101e). Only N4 and N6 are SR-IOV VFs; N3 is a VPP
+# tap reached through a macvlan on the N3/N4-side PF (see
+# network-attachment-definitions.yaml), so it consumes no VF.
+#
+#   PF ens6f0np0 -> N4 VFs (PFCP, also parent of the N3 macvlan)
+#   PF ens6f1np1 -> N6 VFs (towards the DN)
+#
+# mlx5 bifurcated model: deviceType netdevice + isRdma. The VF stays bound to
+# mlx5_core; the DPDK mlx5 PMD drives it through rdma-core (libibverbs +
+# libmlx5) via the VF's /dev/infiniband/uverbsN, which the device plugin
+# mounts because isRdma is set. Do NOT bind ConnectX VFs to vfio-pci (the
+# mlx5 PMD cannot use them); VPP patch 0003 + upstream VPP already skip
+# UIO/VFIO binding for 15b3:1021 / 15b3:101e. vfio-pci NICs: see
+# alternatives/sriov-node-policy-vfio-pci.yaml.
+#
+# Prerequisites per node (not done by the operator):
+#   - firmware: mlxconfig -d <PF> set SRIOV_EN=1 NUM_OF_VFS=<>=numVfs> ; reboot
+#     (NUM_OF_VFS is the firmware ceiling; numVfs below creates them)
+#   - MLNX_OFED or inbox mlx5_core/mlx5_ib + rdma-core on the host; the UPF
+#     image needs rdma-core (libibverbs1, libmlx5-1, ibverbs-providers) and a
+#     DPDK built with the net/mlx5 PMD (needs libibverbs-dev at build time)
+#   - RDMA subsystem in exclusive netns mode (sriov-pool-config.yaml) so each
+#     pod sees only its own VF's RDMA device
+#   - 1G hugepages and isolated cores on the NUMA node local to the CX-7
+#     (cat /sys/class/net/ens6f0np0/device/numa_node), see
+#     node-tuning/kubelet-config.yaml
+#
+# numVfs pre-provisions the pool when the policy is applied (the operator
+# drains/reboots the node), so scale-out never waits for VF creation. Each
+# UPF pod takes 1 N4 VF + 1 N6 VF. 8 VFs per PF = 7 pods per node (bounded
+# by 112 isolated CPUs / 16 per pod) + 1 for maxSurge.
+#
+# The NVIDIA Network Operator (NicClusterPolicy + its bundled SR-IOV
+# operator, or HostDeviceNetwork) is an alternative that also manages
+# MOFED/rdma-shared-device-plugin; the SriovNetworkNodePolicy content is the
+# same.
+apiVersion: sriovnetwork.openshift.io/v1
+kind: SriovNetworkNodePolicy
+metadata:
+  name: upf-n4-cx7
+  namespace: sriov-network-operator
+spec:
+  resourceName: mlx_vf_n4_dpdk
+  nodeSelector:
+    node-role.kubernetes.io/upf: ""
+  priority: 10
+  numVfs: 8
+  # PF MTU = ceiling for its VFs and for the N3 macvlan on the same PF
+  # (GTP-U adds 36-56 bytes on N3).
+  mtu: 9000
+  nicSelector:
+    vendor: "15b3"
+    deviceID: "1021"
+    pfNames: ["ens6f0np0"]
+  deviceType: netdevice
+  isRdma: true
+  linkType: eth
+  # legacy = classic SR-IOV (VF trust/spoofchk/link-state via the PF).
+  # switchdev is only for OVS/TC hardware offload with representors.
+  eSwitchMode: legacy
+---
+apiVersion: sriovnetwork.openshift.io/v1
+kind: SriovNetworkNodePolicy
+metadata:
+  name: upf-n6-cx7
+  namespace: sriov-network-operator
+spec:
+  resourceName: mlx_vf_n6_dpdk
+  nodeSelector:
+    node-role.kubernetes.io/upf: ""
+  priority: 10
+  numVfs: 8
+  mtu: 9000
+  nicSelector:
+    vendor: "15b3"
+    deviceID: "1021"
+    pfNames: ["ens6f1np1"]
+  deviceType: netdevice
+  isRdma: true
+  linkType: eth
+  eSwitchMode: legacy

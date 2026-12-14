@@ -1,0 +1,76 @@
+# Helm values for prometheus-community/prometheus (use together with
+# prometheus-scrape-config.yaml):
+#   helm upgrade --install prometheus prometheus-community/prometheus -n monitoring \
+#     -f prometheus-scrape-config.yaml -f upf-scaling-rules.yaml
+# (kube-prometheus-stack: wrap the same groups in a PrometheusRule.)
+#
+# UPF scaling decision, computed here because HPA Pods metrics are averaged
+# across pods and cannot express max/all conditions:
+#   scale OUT when the CPU utilisation of ANY serving UPF pod > SCALE_OUT (60%)
+#   scale IN  when C0 < SCALE_IN (1%) on EVERY vCPU of EVERY serving pod
+#   otherwise hold (dead band between the two thresholds: no flapping)
+# The two threshold rules below are the ONLY place these numbers live; the
+# HPA (upf-hpa.yaml) and KEDA (alternatives/keda-scaledobject.yaml) consume
+# upf:scaling_signal with a fixed target of 1.
+#
+# One utilisation definition is used for both rules: per-vCPU C0 percent.
+#   source=msr|cpuidle  hardware C0 residency of the pod's exclusive cores
+#                       (upf-cstate-exporter), used when the pod reports
+#                       upf_c0_hw_valid=1, i.e. rx-mode adaptive/interrupt or
+#                       pmd-mgmt monitor (idle workers leave C0)
+#   source=busy_loop    VPP worker busy fraction = clocks of non-input nodes /
+#                       all node clocks (upf_ctl_api.py, stats segment), used
+#                       for plain polling workers, which never leave C0
+# Pod CPU utilisation = average of its vCPU C0 values; scale-in looks at the
+# maximum vCPU instead (every vCPU must be idle).
+serverFiles:
+  recording_rules.yml:
+    groups:
+      - name: upf-scaling-thresholds
+        rules:
+          - record: upf:scale_out_cpu_util_threshold:percent
+            expr: vector(60)
+          - record: upf:scale_in_c0_threshold:percent
+            expr: vector(1)
+      - name: upf-c0
+        rules:
+          - record: upf:vcpu_c0_busy_loop:percent
+            expr: |
+              label_replace(
+                100 * sum by (namespace, app, pod, cpu) (rate(upf_worker_busy_clocks_total[1m]))
+                    / sum by (namespace, app, pod, cpu) (rate(upf_worker_clocks_total[1m])),
+                "source", "busy_loop", "", "")
+          - record: upf:vcpu_c0_hw:percent
+            expr: |
+              100 * sum by (namespace, pod, cpu, source) (rate(upf_vcpu_c0_seconds_total{container="upf-dp"}[1m]))
+                * on (namespace, pod) group_left (app) (max by (namespace, pod, app) (upf_draining) * 0 + 1)
+          - record: upf:vcpu_c0:percent
+            expr: |
+              (upf:vcpu_c0_hw:percent and on (namespace, pod) (upf_c0_hw_valid == 1))
+              or
+              (
+                upf:vcpu_c0_busy_loop:percent
+                  unless on (namespace, pod) (upf:vcpu_c0_hw:percent and on (namespace, pod) (upf_c0_hw_valid == 1))
+              )
+          - record: upf:pod_cpu_util:percent
+            expr: avg by (namespace, app, pod) (upf:vcpu_c0:percent)
+          - record: upf:pod_c0_max_vcpu:percent
+            expr: max by (namespace, app, pod) (upf:vcpu_c0:percent)
+          # Draining pods take no new sessions and are leaving: excluded.
+          - record: upf:cpu_util_max_pod:percent
+            expr: max by (namespace, app) (upf:pod_cpu_util:percent and on (namespace, pod) (upf_draining == 0))
+          - record: upf:c0_max_all_vcpus:percent
+            expr: max by (namespace, app) (upf:pod_c0_max_vcpu:percent and on (namespace, pod) (upf_draining == 0))
+          # HPA External metric, target Value 1 (desired = ceil(signal x ready pods)):
+          #   >= 1.15 scale out (outside the 10% HPA tolerance; one pod per
+          #           behavior period), 0 scale in towards minReplicas
+          #           (after the 300s stabilization window), 1 hold.
+          - record: upf:scaling_signal
+            expr: |
+              clamp_min(upf:cpu_util_max_pod:percent / scalar(upf:scale_out_cpu_util_threshold:percent), 1.15)
+                and (upf:cpu_util_max_pod:percent > scalar(upf:scale_out_cpu_util_threshold:percent))
+              or
+              (0 * upf:c0_max_all_vcpus:percent)
+                and (upf:c0_max_all_vcpus:percent < scalar(upf:scale_in_c0_threshold:percent))
+              or
+              (0 * upf:c0_max_all_vcpus:percent + 1)

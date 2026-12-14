@@ -35,6 +35,7 @@ import (
 
 type backend struct {
 	ip, pod     string
+	order       int
 	ready       bool
 	terminating bool
 	gone        bool
@@ -53,8 +54,10 @@ type gen struct {
 	minLife time.Duration
 	maxLife time.Duration
 
-	target atomic.Int64
-	pps    atomic.Int64
+	target    atomic.Int64
+	pps       atomic.Int64
+	pin       atomic.Bool
+	nextOrder int
 
 	mu       sync.Mutex
 	backends map[string]*backend
@@ -127,6 +130,7 @@ func ctlLoad(args []string) int {
 	fs := flag.NewFlagSet("load", flag.ExitOnError)
 	sessions := fs.Int("sessions", -1, "target concurrent sessions")
 	pps := fs.Int("pps", -1, "packets/s per new session")
+	steer := fs.String("steer", "", "hash (consistent hashing) or pin (all new sessions to the oldest ready pod)")
 	fs.Parse(args)
 	q := url.Values{}
 	if *sessions >= 0 {
@@ -134,6 +138,9 @@ func ctlLoad(args []string) int {
 	}
 	if *pps >= 0 {
 		q.Set("pps", strconv.Itoa(*pps))
+	}
+	if *steer != "" {
+		q.Set("steer", *steer)
 	}
 	resp, err := http.Post("http://127.0.0.1:8081/load?"+q.Encode(), "", nil)
 	if err != nil {
@@ -187,7 +194,8 @@ func (g *gen) watchEndpoints(kc *kube.Client, ns string) {
 				}
 				b := g.backends[ip]
 				if b == nil || b.gone {
-					b = &backend{ip: ip, pod: pod}
+					g.nextOrder++
+					b = &backend{ip: ip, pod: pod, order: g.nextOrder}
 					g.backends[ip] = b
 					log.Printf("STEER: backend discovered pod=%s ip=%s ready=%t", pod, ip, ep.IsReady())
 				}
@@ -215,6 +223,8 @@ func (g *gen) watchEndpoints(kc *kube.Client, ns string) {
 // pick returns the ready backend with the highest rendezvous hash for sid.
 // Adding/removing a backend only remaps the sessions that hash to it, and
 // since sessions are pinned once started, only NEW sessions ever move.
+// In pin mode every new session goes to the oldest ready backend, which
+// creates a hot spot (one busy pod, the others idle).
 func (g *gen) pick(sid uint64) *backend {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -222,6 +232,12 @@ func (g *gen) pick(sid uint64) *backend {
 	var bestScore uint64
 	for _, b := range g.backends {
 		if !b.ready || b.gone {
+			continue
+		}
+		if g.pin.Load() {
+			if best == nil || b.order < best.order {
+				best = b
+			}
 			continue
 		}
 		h := fnv.New64a()
@@ -395,8 +411,15 @@ func (g *gen) routes() http.Handler {
 		if v, err := strconv.Atoi(r.URL.Query().Get("pps")); err == nil && v > 0 {
 			g.pps.Store(int64(v))
 		}
-		log.Printf("LOAD: profile changed -> target_sessions=%d pps_per_session=%d (existing sessions run to completion)", g.target.Load(), g.pps.Load())
-		json.NewEncoder(w).Encode(map[string]any{"sessions": g.target.Load(), "pps": g.pps.Load()})
+		switch r.URL.Query().Get("steer") {
+		case "pin":
+			g.pin.Store(true)
+		case "hash":
+			g.pin.Store(false)
+		}
+		steer := map[bool]string{true: "pin", false: "hash"}[g.pin.Load()]
+		log.Printf("LOAD: profile changed -> target_sessions=%d pps_per_session=%d steer=%s (existing sessions run to completion)", g.target.Load(), g.pps.Load(), steer)
+		json.NewEncoder(w).Encode(map[string]any{"sessions": g.target.Load(), "pps": g.pps.Load(), "steer": steer})
 	})
 	mux.HandleFunc("/stats", func(w http.ResponseWriter, r *http.Request) {
 		g.mu.Lock()

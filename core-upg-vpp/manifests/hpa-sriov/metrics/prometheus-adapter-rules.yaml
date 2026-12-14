@@ -2,11 +2,18 @@
 #   helm upgrade --install prometheus-adapter prometheus-community/prometheus-adapter \
 #     -n monitoring -f prometheus-adapter-rules.yaml
 #
-# Series sources (all scraped over eth0):
-#   _if_*                  vpp_prometheus_export sidecar (:9103), labels thread/interface
-#   upf_active_sessions    upf_ctl_api.py (:8080)
-#   sriov_vf_*             sriov-network-metrics-exporter DaemonSet (:9808), VF counters
-#                          read from the PF, labelled with the consuming pod/namespace
+# external.metrics.k8s.io (primary HPA input, upf-hpa.yaml):
+#   upf_scaling_signal            upf:scaling_signal recording rule (upf-scaling-rules.yaml)
+#   upf_cpu_util_max_pod_percent  dashboards / kubectl get --raw
+#   upf_c0_max_all_vcpus_percent
+# custom.metrics.k8s.io (per pod; optional secondary HPA metrics):
+#   upf_cpu_util_percent, upf_c0_max_vcpu_percent   from the recording rules
+#   upf_rx_packets_per_second, upf_rx_miss_per_second
+#                                 vpp_prometheus_export sidecar (:9103); covers
+#                                 n4/n6 (mlx5 VFs: rx-miss = DPDK imissed =
+#                                 mlx5 out_of_buffer of the PMD queues) and tap3 (N3)
+#   upf_active_sessions           upf_ctl_api.py (:8080)
+#   sriov_vf_rx_packets_per_second  sriov-network-metrics-exporter, PF view of the VFs
 # ASSUMPTION: vpp_prometheus_export (VPP 22.10) names combined counters
 # <path>_packets with "/" -> "_" (/if/rx -> _if_rx_packets). Verify with
 # `curl <pod>:9103/metrics` on the target build and adjust seriesQuery.
@@ -16,7 +23,46 @@ prometheus:
 metricsRelistInterval: 30s
 rules:
   default: false
+  external:
+    # The HPA's metric.selector (app=upf-hpa) arrives in <<.LabelMatchers>>.
+    - seriesQuery: 'upf:scaling_signal{namespace!="",app!=""}'
+      resources:
+        overrides:
+          namespace: {resource: namespace}
+      name:
+        as: "upf_scaling_signal"
+      metricsQuery: 'max(<<.Series>>{<<.LabelMatchers>>}) by (namespace, app)'
+    - seriesQuery: 'upf:cpu_util_max_pod:percent{namespace!="",app!=""}'
+      resources:
+        overrides:
+          namespace: {resource: namespace}
+      name:
+        as: "upf_cpu_util_max_pod_percent"
+      metricsQuery: 'max(<<.Series>>{<<.LabelMatchers>>}) by (namespace, app)'
+    - seriesQuery: 'upf:c0_max_all_vcpus:percent{namespace!="",app!=""}'
+      resources:
+        overrides:
+          namespace: {resource: namespace}
+      name:
+        as: "upf_c0_max_all_vcpus_percent"
+      metricsQuery: 'max(<<.Series>>{<<.LabelMatchers>>}) by (namespace, app)'
   custom:
+    - seriesQuery: 'upf:pod_cpu_util:percent{namespace!="",pod!=""}'
+      resources:
+        overrides:
+          namespace: {resource: namespace}
+          pod: {resource: pod}
+      name:
+        as: "upf_cpu_util_percent"
+      metricsQuery: 'max(<<.Series>>{<<.LabelMatchers>>}) by (<<.GroupBy>>)'
+    - seriesQuery: 'upf:pod_c0_max_vcpu:percent{namespace!="",pod!=""}'
+      resources:
+        overrides:
+          namespace: {resource: namespace}
+          pod: {resource: pod}
+      name:
+        as: "upf_c0_max_vcpu_percent"
+      metricsQuery: 'max(<<.Series>>{<<.LabelMatchers>>}) by (<<.GroupBy>>)'
     - seriesQuery: '_if_rx_packets{namespace!="",pod!=""}'
       resources:
         overrides:

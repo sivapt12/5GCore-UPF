@@ -1,5 +1,11 @@
 # Alternative to upf-hpa.yaml + Prometheus Adapter: KEDA queries Prometheus
 # directly and creates/owns the HPA. Apply one or the other, not both.
+# Same decision as upf-hpa.yaml: the query returns upf:scaling_signal
+# (metrics/upf-scaling-rules.yaml holds the 60% / 1% thresholds), and
+# metricType Value with threshold 1 gives desired = ceil(signal x pods).
+# A KEDA trigger with `max(...) > 60` alone could not express the
+# all-vCPU C0 < 1% scale-in condition or the hold band, hence the
+# pre-computed signal.
 apiVersion: keda.sh/v1alpha1
 kind: ScaledObject
 metadata:
@@ -16,10 +22,10 @@ spec:
     horizontalPodAutoscalerConfig:
       behavior:
         scaleUp:
-          stabilizationWindowSeconds: 0
+          stabilizationWindowSeconds: 60
           policies:
             - type: Pods
-              value: 2
+              value: 1
               periodSeconds: 60
         scaleDown:
           stabilizationWindowSeconds: 300
@@ -28,16 +34,9 @@ spec:
               value: 1
               periodSeconds: 300
   triggers:
-    # Total PPS across ready pods / per-pod target = desired replicas.
     - type: prometheus
-      metricType: AverageValue
+      metricType: Value
       metadata:
         serverAddress: http://prometheus-server.monitoring.svc
-        query: sum(rate(_if_rx_packets{namespace="upf",pod=~"upf-hpa-.*"}[1m]))
-        threshold: "8000000"
-    - type: prometheus
-      metricType: AverageValue
-      metadata:
-        serverAddress: http://prometheus-server.monitoring.svc
-        query: sum(upf_active_sessions{namespace="upf",pod=~"upf-hpa-.*"})
-        threshold: "800"
+        query: max(upf:scaling_signal{namespace="upf",app="upf-hpa"})
+        threshold: "1"
