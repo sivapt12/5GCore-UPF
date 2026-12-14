@@ -475,9 +475,18 @@ Phases:
   signal goes to 0, and after 300s the HPA removes 1 pod per 30s down to 2.
   Each victim drains with zero loss.
 
-### Recorded run (`poc/hpa-dpdk/evidence/RUN_DIR/`)
+### Recorded run (`poc/hpa-dpdk/evidence/run-20261214T120759Z/`)
 
-RUN_TABLE
+Recorded on 14 Dec 2026, 17:38–17:52 IST. Both parts passed.
+
+| Phase | Result |
+| --- | --- |
+| Part 1, CPU HPA on testpmd | Scaled 1 → 4 replicas while forwarding 0 PPS |
+| 2b, idle | Polling pods use 1000m cgroup CPU each, but useful utilisation and C0 are 0%, so the signal is 0 and replicas hold at 2. The interrupt-mode pod uses 1m CPU, and its Resource CPU HPA (0% of 60%) stays at 1 |
+| 2c, hot spot | One pod at 73.93% while the average is 36.97%. First scale-out came 43s after the hot spot started, and 2 → 4 took 96s |
+| 2d, spread | Replicas held at 4 → 4 (inside the 1–60% band) |
+| 2e, drop | C0 fell below 1% on every vCPU 80s after the drop. The first scale-in came 296s later, then 4 → 3 → 2 at a 30s interval |
+| Drain | 2 pods drained (23.6s and 0s). 858,681 packets sent and acked, 0 lost, 0 sessions rejected, 0 force-closed |
 
 `hpa-dpdk-demo.png` in the run directory plots cgroup CPU, useful
 utilisation (with the 60% line), max-vCPU C0 (log scale, with the 1% line),

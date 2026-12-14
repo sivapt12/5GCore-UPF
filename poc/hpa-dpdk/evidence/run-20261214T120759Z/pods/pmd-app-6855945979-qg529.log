@@ -1,0 +1,73 @@
+2026/12/14 12:12:56.875367 pmd-app starting pod=pmd-app-6855945979-qg529 workers=2 rx_mode=polling work_per_packet=200µs data_port=udp/2152 mgmt=:8080
+2026/12/14 12:12:56.875780 INIT eal_init  : EAL init, main lcore + 2 worker lcores (readiness=503 until all phases complete)
+2026/12/14 12:13:01.876290 INIT eal_init done: lcores=3
+2026/12/14 12:13:02.877330 INIT vf_bind  done: port udp/2152 bound with 2 RX queues (SO_REUSEPORT ~ RSS)
+2026/12/14 12:13:02.934358 INIT mempool  done: 64 MiB populated (32768 x 2KiB mbufs)
+2026/12/14 12:13:02.934427 INIT workers  done: 2 poll-mode workers spinning
+2026/12/14 12:13:02.934439 READY: all init phases complete; /readyz now 200
+2026/12/14 12:13:12.934868 stats: ready=true active_sessions=0 rx_pps=0 empty_polls_per_s=4639308 vcpu_c0=[0.00% 0.00%]
+2026/12/14 12:13:22.935247 stats: ready=true active_sessions=0 rx_pps=0 empty_polls_per_s=4612150 vcpu_c0=[0.00% 0.00%]
+2026/12/14 12:13:32.935624 stats: ready=true active_sessions=2 rx_pps=120 empty_polls_per_s=4630129 vcpu_c0=[2.09% 1.15%]
+2026/12/14 12:13:42.934982 stats: ready=true active_sessions=4 rx_pps=240 empty_polls_per_s=4509206 vcpu_c0=[4.10% 3.18%]
+2026/12/14 12:13:52.935446 stats: ready=true active_sessions=6 rx_pps=359 empty_polls_per_s=4274981 vcpu_c0=[7.32% 6.13%]
+2026/12/14 12:14:02.934831 stats: ready=true active_sessions=6 rx_pps=360 empty_polls_per_s=4264314 vcpu_c0=[7.51% 7.36%]
+2026/12/14 12:14:12.935621 stats: ready=true active_sessions=6 rx_pps=360 empty_polls_per_s=4189736 vcpu_c0=[5.75% 8.37%]
+2026/12/14 12:14:22.935460 stats: ready=true active_sessions=9 rx_pps=535 empty_polls_per_s=3929279 vcpu_c0=[7.44% 13.04%]
+2026/12/14 12:14:32.935234 stats: ready=true active_sessions=10 rx_pps=576 empty_polls_per_s=3930389 vcpu_c0=[8.97% 14.85%]
+2026/12/14 12:14:42.935374 stats: ready=true active_sessions=8 rx_pps=476 empty_polls_per_s=4001968 vcpu_c0=[10.24% 10.02%]
+2026/12/14 12:14:52.935744 stats: ready=true active_sessions=6 rx_pps=361 empty_polls_per_s=4060579 vcpu_c0=[11.09% 8.05%]
+2026/12/14 12:15:02.934869 stats: ready=true active_sessions=5 rx_pps=300 empty_polls_per_s=4187281 vcpu_c0=[9.90% 4.66%]
+2026/12/14 12:15:12.934931 stats: ready=true active_sessions=9 rx_pps=495 empty_polls_per_s=4159072 vcpu_c0=[7.19% 10.56%]
+2026/12/14 12:15:22.934817 stats: ready=true active_sessions=8 rx_pps=475 empty_polls_per_s=4194727 vcpu_c0=[5.85% 14.55%]
+2026/12/14 12:15:32.934664 stats: ready=true active_sessions=8 rx_pps=483 empty_polls_per_s=4125841 vcpu_c0=[5.04% 16.84%]
+2026/12/14 12:15:42.935646 stats: ready=true active_sessions=4 rx_pps=240 empty_polls_per_s=4218832 vcpu_c0=[3.01% 11.34%]
+2026/12/14 12:15:52.935435 stats: ready=true active_sessions=3 rx_pps=180 empty_polls_per_s=4438201 vcpu_c0=[1.62% 7.49%]
+2026/12/14 12:16:02.934769 stats: ready=true active_sessions=0 rx_pps=0 empty_polls_per_s=4456135 vcpu_c0=[0.00% 4.23%]
+2026/12/14 12:16:12.934675 stats: ready=true active_sessions=0 rx_pps=0 empty_polls_per_s=4538037 vcpu_c0=[0.00% 0.00%]
+2026/12/14 12:16:22.935575 stats: ready=true active_sessions=0 rx_pps=0 empty_polls_per_s=4606848 vcpu_c0=[0.00% 0.00%]
+2026/12/14 12:16:32.935415 stats: ready=true active_sessions=0 rx_pps=0 empty_polls_per_s=4552341 vcpu_c0=[0.00% 0.00%]
+2026/12/14 12:16:42.935398 stats: ready=true active_sessions=1 rx_pps=1 empty_polls_per_s=4614145 vcpu_c0=[0.01% 0.00%]
+2026/12/14 12:16:52.935401 stats: ready=true active_sessions=1 rx_pps=1 empty_polls_per_s=4580824 vcpu_c0=[0.05% 0.00%]
+2026/12/14 12:17:02.936326 stats: ready=true active_sessions=1 rx_pps=1 empty_polls_per_s=4627601 vcpu_c0=[0.04% 0.00%]
+2026/12/14 12:17:12.940289 stats: ready=true active_sessions=1 rx_pps=1 empty_polls_per_s=4620188 vcpu_c0=[0.04% 0.00%]
+2026/12/14 12:17:22.935180 stats: ready=true active_sessions=1 rx_pps=1 empty_polls_per_s=4588749 vcpu_c0=[0.04% 0.00%]
+2026/12/14 12:17:32.934990 stats: ready=true active_sessions=1 rx_pps=1 empty_polls_per_s=4610462 vcpu_c0=[0.04% 0.00%]
+2026/12/14 12:17:42.935596 stats: ready=true active_sessions=0 rx_pps=0 empty_polls_per_s=4553698 vcpu_c0=[0.00% 0.00%]
+2026/12/14 12:17:52.934708 stats: ready=true active_sessions=0 rx_pps=0 empty_polls_per_s=4516898 vcpu_c0=[0.00% 0.00%]
+2026/12/14 12:18:02.935554 stats: ready=true active_sessions=0 rx_pps=0 empty_polls_per_s=4588174 vcpu_c0=[0.00% 0.00%]
+2026/12/14 12:18:12.935260 stats: ready=true active_sessions=0 rx_pps=0 empty_polls_per_s=4652802 vcpu_c0=[0.00% 0.00%]
+2026/12/14 12:18:22.935153 stats: ready=true active_sessions=0 rx_pps=0 empty_polls_per_s=4618275 vcpu_c0=[0.00% 0.00%]
+2026/12/14 12:18:32.934885 stats: ready=true active_sessions=1 rx_pps=1 empty_polls_per_s=4655396 vcpu_c0=[0.00% 0.00%]
+2026/12/14 12:18:42.935343 stats: ready=true active_sessions=1 rx_pps=1 empty_polls_per_s=4659067 vcpu_c0=[0.05% 0.00%]
+2026/12/14 12:18:52.939480 stats: ready=true active_sessions=1 rx_pps=1 empty_polls_per_s=4573647 vcpu_c0=[0.05% 0.00%]
+2026/12/14 12:19:02.936308 stats: ready=true active_sessions=1 rx_pps=1 empty_polls_per_s=4508690 vcpu_c0=[0.05% 0.00%]
+2026/12/14 12:19:12.935181 stats: ready=true active_sessions=1 rx_pps=1 empty_polls_per_s=4576232 vcpu_c0=[0.05% 0.00%]
+2026/12/14 12:19:22.940323 stats: ready=true active_sessions=1 rx_pps=1 empty_polls_per_s=4506475 vcpu_c0=[0.05% 0.00%]
+2026/12/14 12:19:32.935128 stats: ready=true active_sessions=0 rx_pps=0 empty_polls_per_s=4513039 vcpu_c0=[0.03% 0.00%]
+2026/12/14 12:19:42.934765 stats: ready=true active_sessions=0 rx_pps=0 empty_polls_per_s=4626546 vcpu_c0=[0.00% 0.00%]
+2026/12/14 12:19:52.935537 stats: ready=true active_sessions=1 rx_pps=1 empty_polls_per_s=4583443 vcpu_c0=[0.00% 0.03%]
+2026/12/14 12:20:02.940401 stats: ready=true active_sessions=1 rx_pps=1 empty_polls_per_s=4600752 vcpu_c0=[0.00% 0.04%]
+2026/12/14 12:20:12.934622 stats: ready=true active_sessions=1 rx_pps=1 empty_polls_per_s=4607977 vcpu_c0=[0.00% 0.05%]
+2026/12/14 12:20:22.935197 stats: ready=true active_sessions=0 rx_pps=0 empty_polls_per_s=4572045 vcpu_c0=[0.00% 0.02%]
+2026/12/14 12:20:32.936113 stats: ready=true active_sessions=0 rx_pps=0 empty_polls_per_s=4580621 vcpu_c0=[0.00% 0.00%]
+2026/12/14 12:20:42.940322 stats: ready=true active_sessions=0 rx_pps=0 empty_polls_per_s=4571766 vcpu_c0=[0.00% 0.00%]
+2026/12/14 12:20:52.935546 stats: ready=true active_sessions=0 rx_pps=0 empty_polls_per_s=4590022 vcpu_c0=[0.00% 0.00%]
+2026/12/14 12:21:02.934606 stats: ready=true active_sessions=0 rx_pps=0 empty_polls_per_s=4607850 vcpu_c0=[0.00% 0.00%]
+2026/12/14 12:21:12.935626 stats: ready=true active_sessions=0 rx_pps=0 empty_polls_per_s=4576691 vcpu_c0=[0.00% 0.00%]
+2026/12/14 12:21:22.934926 stats: ready=true active_sessions=0 rx_pps=0 empty_polls_per_s=4619797 vcpu_c0=[0.00% 0.00%]
+2026/12/14 12:21:32.934652 stats: ready=true active_sessions=0 rx_pps=0 empty_polls_per_s=4629080 vcpu_c0=[0.00% 0.00%]
+2026/12/14 12:21:41.828249 DRAIN: entering drain mode (reason=control-api): /readyz -> 503, upstream stops steering NEW sessions; 1 in-flight sessions continue to be served
+2026/12/14 12:21:43.829732 DRAIN: waiting for in-flight sessions: active_sessions=1 rx_pps=1
+2026/12/14 12:21:45.828609 DRAIN: waiting for in-flight sessions: active_sessions=1 rx_pps=1
+2026/12/14 12:21:47.829318 DRAIN: waiting for in-flight sessions: active_sessions=1 rx_pps=1
+2026/12/14 12:21:49.829294 DRAIN: waiting for in-flight sessions: active_sessions=1 rx_pps=1
+2026/12/14 12:21:51.829313 DRAIN: waiting for in-flight sessions: active_sessions=1 rx_pps=1
+2026/12/14 12:21:53.828366 DRAIN: waiting for in-flight sessions: active_sessions=1 rx_pps=1
+2026/12/14 12:21:55.829273 DRAIN: waiting for in-flight sessions: active_sessions=1 rx_pps=1
+2026/12/14 12:21:57.829129 DRAIN: waiting for in-flight sessions: active_sessions=1 rx_pps=1
+2026/12/14 12:21:59.829305 DRAIN: waiting for in-flight sessions: active_sessions=1 rx_pps=1
+2026/12/14 12:22:01.829297 DRAIN: waiting for in-flight sessions: active_sessions=1 rx_pps=1
+2026/12/14 12:22:03.829322 DRAIN: waiting for in-flight sessions: active_sessions=1 rx_pps=1
+2026/12/14 12:22:05.425994 DRAIN: complete after 23.6s: all in-flight sessions finished (active_sessions=0); safe to release VF
+2026/12/14 12:22:05.437142 SIGNAL terminated received (active_sessions=0 draining=true)
+2026/12/14 12:22:05.440365 EXIT: active_sessions=0 sessions_created=29 closed_fin=29 closed_idle=0 closed_forced=0 rx=57442 tx=57442 seq_gaps=0 rejected_new=0

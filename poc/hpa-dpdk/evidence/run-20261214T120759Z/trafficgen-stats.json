@@ -1,0 +1,63 @@
+{
+  "acked": 858681,
+  "active": 4,
+  "backends": [
+    {
+      "acked": 221160,
+      "active": 3,
+      "gone": false,
+      "ip": "10.244.0.39",
+      "lost": 0,
+      "pod": "pmd-app-6855945979-8bfpj",
+      "ready": true,
+      "rejected_sessions": 0,
+      "sent": 221160,
+      "sessions": 115,
+      "terminating": false
+    },
+    {
+      "acked": 466922,
+      "active": 0,
+      "gone": true,
+      "ip": "10.244.0.40",
+      "lost": 0,
+      "pod": "pmd-app-6855945979-g7nbf",
+      "ready": false,
+      "rejected_sessions": 0,
+      "sent": 466922,
+      "sessions": 197,
+      "terminating": true
+    },
+    {
+      "acked": 57413,
+      "active": 0,
+      "gone": true,
+      "ip": "10.244.0.44",
+      "lost": 0,
+      "pod": "pmd-app-6855945979-qg529",
+      "ready": false,
+      "rejected_sessions": 0,
+      "sent": 57413,
+      "sessions": 29,
+      "terminating": true
+    },
+    {
+      "acked": 113108,
+      "active": 1,
+      "gone": false,
+      "ip": "10.244.0.43",
+      "lost": 0,
+      "pod": "pmd-app-6855945979-wl9x7",
+      "ready": true,
+      "rejected_sessions": 0,
+      "sent": 113108,
+      "sessions": 58,
+      "terminating": false
+    }
+  ],
+  "completed": 395,
+  "lost": 0,
+  "rejected_sessions": 0,
+  "sent": 858681,
+  "target": 4
+}
