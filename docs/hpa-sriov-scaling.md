@@ -200,7 +200,7 @@ unchanged and still serve the fixed-size benchmark setup.
   false`, and the NAD/KEDA schemas come from the CRDs catalog.
 * `helm template` for each Prometheus and Adapter values file, piped into
   kubeconform.
-* `bash -n` and `py_compile` on all scripts.
+* `bash -n` on the shell scripts and a parse check on the Python control API.
 * `kubectl apply --dry-run=client` when a cluster is reachable.
 
 ## 9. Runnable PoC on kind (`poc/hpa-dpdk/`)
@@ -252,8 +252,20 @@ What the run shows:
   exits with `closed_forced=0`. `trafficgen` reports `lost=0` and
   `rejected_sessions=0`.
 
-Committed evidence from a full run (300s window) is in
-`poc/hpa-dpdk/evidence/` (see that run's `summary.env`).
+### Recorded run (`poc/hpa-dpdk/evidence/run-20261214T053422Z/`, 300s window)
+
+| Check | Result |
+|---|---|
+| CPU HPA on testpmd, 0 RX packets (`RX-packets: 0`, `Rx-pps: 0`) | `cpu: 100%/70%`, rescaled 1 → 2 → 3 → 4 in about 2 minutes |
+| pmd-app readiness | Pod started at 05:39:25Z and became Ready at 05:39:33Z, after `eal_init`, `vf_bind`, `mempool` and `workers` |
+| pmd-app idle | 500m CPU (100% of its limit), HPA `0/800, 0/30`, 1 replica |
+| Scale-out under 120 sessions × 25 pps | Scaled 1 → 3 → 4 in 42s (`pods metric pmd_active_sessions above target`) |
+| Scale-in after the load drop at 05:42:01Z | First removal at 05:47:11Z (stabilization), then 3 → 2 → 1 at 30s intervals |
+| Drains | 3 pods each entered drain mode with 2 sessions in flight and exited after 19s, 29.9s and 54.2s with `closed_forced=0` |
+| Zero-drop | Generator: 434,211 packets sent, 434,211 acked, `lost=0`, `rejected_sessions=0`. Each pod: `seq_gaps=0`, RX queue drops 0 |
+
+`hpa-dpdk-demo.png` in the run directory plots CPU, PPS and sessions per pod,
+plus ready and draining pods, for the whole run.
 
 ### Troubleshooting kind on cloud VMs
 

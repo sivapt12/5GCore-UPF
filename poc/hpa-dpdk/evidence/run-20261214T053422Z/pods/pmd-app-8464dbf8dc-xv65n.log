@@ -1,0 +1,64 @@
+2026/12/14 05:40:26.693277 pmd-app starting pod=pmd-app-8464dbf8dc-xv65n workers=1 data_port=udp/2152 mgmt=:8080
+2026/12/14 05:40:26.693512 INIT eal_init  : EAL init, main lcore + 1 worker lcores (readiness=503 until all phases complete)
+2026/12/14 05:40:31.694562 INIT eal_init done: lcores=2
+2026/12/14 05:40:32.694719 INIT vf_bind  done: port udp/2152 bound with 1 RX queues (SO_REUSEPORT ~ RSS)
+2026/12/14 05:40:32.724681 INIT mempool  done: 64 MiB populated (32768 x 2KiB mbufs)
+2026/12/14 05:40:32.724733 INIT workers  done: 1 poll-mode workers spinning
+2026/12/14 05:40:32.724742 READY: all init phases complete; /readyz now 200
+2026/12/14 05:40:42.725644 stats: ready=true active_sessions=1 rx_pps=25 empty_polls_per_s=2334335 (PMD spins even when idle)
+2026/12/14 05:40:52.724924 stats: ready=true active_sessions=7 rx_pps=150 empty_polls_per_s=2373263 (PMD spins even when idle)
+2026/12/14 05:41:02.724855 stats: ready=true active_sessions=11 rx_pps=250 empty_polls_per_s=2336236 (PMD spins even when idle)
+2026/12/14 05:41:12.724980 stats: ready=true active_sessions=15 rx_pps=350 empty_polls_per_s=2329493 (PMD spins even when idle)
+2026/12/14 05:41:22.725749 stats: ready=true active_sessions=16 rx_pps=401 empty_polls_per_s=2380801 (PMD spins even when idle)
+2026/12/14 05:41:32.729443 stats: ready=true active_sessions=16 rx_pps=413 empty_polls_per_s=2356548 (PMD spins even when idle)
+2026/12/14 05:41:42.725637 stats: ready=true active_sessions=15 rx_pps=350 empty_polls_per_s=2373472 (PMD spins even when idle)
+2026/12/14 05:41:52.724928 stats: ready=true active_sessions=15 rx_pps=375 empty_polls_per_s=2353524 (PMD spins even when idle)
+2026/12/14 05:42:02.725054 stats: ready=true active_sessions=13 rx_pps=347 empty_polls_per_s=2402813 (PMD spins even when idle)
+2026/12/14 05:42:12.725636 stats: ready=true active_sessions=11 rx_pps=275 empty_polls_per_s=2336961 (PMD spins even when idle)
+2026/12/14 05:42:22.725790 stats: ready=true active_sessions=10 rx_pps=250 empty_polls_per_s=2349549 (PMD spins even when idle)
+2026/12/14 05:42:32.729477 stats: ready=true active_sessions=4 rx_pps=100 empty_polls_per_s=2379389 (PMD spins even when idle)
+2026/12/14 05:42:42.726100 stats: ready=true active_sessions=3 rx_pps=75 empty_polls_per_s=2383329 (PMD spins even when idle)
+2026/12/14 05:42:52.729493 stats: ready=true active_sessions=2 rx_pps=25 empty_polls_per_s=2390169 (PMD spins even when idle)
+2026/12/14 05:43:02.725664 stats: ready=true active_sessions=2 rx_pps=50 empty_polls_per_s=2406308 (PMD spins even when idle)
+2026/12/14 05:43:12.725290 stats: ready=true active_sessions=2 rx_pps=50 empty_polls_per_s=2369816 (PMD spins even when idle)
+2026/12/14 05:43:22.725479 stats: ready=true active_sessions=1 rx_pps=25 empty_polls_per_s=2369948 (PMD spins even when idle)
+2026/12/14 05:43:32.729432 stats: ready=true active_sessions=1 rx_pps=25 empty_polls_per_s=2339427 (PMD spins even when idle)
+2026/12/14 05:43:42.726222 stats: ready=true active_sessions=0 rx_pps=0 empty_polls_per_s=2376438 (PMD spins even when idle)
+2026/12/14 05:43:52.725234 stats: ready=true active_sessions=0 rx_pps=0 empty_polls_per_s=2326462 (PMD spins even when idle)
+2026/12/14 05:44:02.725173 stats: ready=true active_sessions=1 rx_pps=25 empty_polls_per_s=2378340 (PMD spins even when idle)
+2026/12/14 05:44:12.725598 stats: ready=true active_sessions=1 rx_pps=25 empty_polls_per_s=2316666 (PMD spins even when idle)
+2026/12/14 05:44:22.725569 stats: ready=true active_sessions=1 rx_pps=25 empty_polls_per_s=2382010 (PMD spins even when idle)
+2026/12/14 05:44:32.725764 stats: ready=true active_sessions=1 rx_pps=25 empty_polls_per_s=2387070 (PMD spins even when idle)
+2026/12/14 05:44:42.725555 stats: ready=true active_sessions=1 rx_pps=48 empty_polls_per_s=2408140 (PMD spins even when idle)
+2026/12/14 05:44:52.725306 stats: ready=true active_sessions=1 rx_pps=25 empty_polls_per_s=2367174 (PMD spins even when idle)
+2026/12/14 05:45:02.725184 stats: ready=true active_sessions=0 rx_pps=0 empty_polls_per_s=2357120 (PMD spins even when idle)
+2026/12/14 05:45:12.725048 stats: ready=true active_sessions=0 rx_pps=0 empty_polls_per_s=2388599 (PMD spins even when idle)
+2026/12/14 05:45:22.725449 stats: ready=true active_sessions=0 rx_pps=0 empty_polls_per_s=2408814 (PMD spins even when idle)
+2026/12/14 05:45:32.725061 stats: ready=true active_sessions=0 rx_pps=0 empty_polls_per_s=2394600 (PMD spins even when idle)
+2026/12/14 05:45:42.725240 stats: ready=true active_sessions=1 rx_pps=25 empty_polls_per_s=2345888 (PMD spins even when idle)
+2026/12/14 05:45:52.725167 stats: ready=true active_sessions=1 rx_pps=25 empty_polls_per_s=2327670 (PMD spins even when idle)
+2026/12/14 05:46:02.725024 stats: ready=true active_sessions=0 rx_pps=0 empty_polls_per_s=2367240 (PMD spins even when idle)
+2026/12/14 05:46:12.724815 stats: ready=true active_sessions=0 rx_pps=0 empty_polls_per_s=2390702 (PMD spins even when idle)
+2026/12/14 05:46:22.724902 stats: ready=true active_sessions=1 rx_pps=25 empty_polls_per_s=2356157 (PMD spins even when idle)
+2026/12/14 05:46:32.725047 stats: ready=true active_sessions=1 rx_pps=25 empty_polls_per_s=2387588 (PMD spins even when idle)
+2026/12/14 05:46:42.725035 stats: ready=true active_sessions=1 rx_pps=25 empty_polls_per_s=2345875 (PMD spins even when idle)
+2026/12/14 05:46:52.725710 stats: ready=true active_sessions=1 rx_pps=25 empty_polls_per_s=2294921 (PMD spins even when idle)
+2026/12/14 05:47:02.725615 stats: ready=true active_sessions=2 rx_pps=50 empty_polls_per_s=2387046 (PMD spins even when idle)
+2026/12/14 05:47:12.097581 DRAIN: entering drain mode (reason=control-api): /readyz -> 503, upstream stops steering NEW sessions; 2 in-flight sessions continue to be served
+2026/12/14 05:47:14.098646 DRAIN: waiting for in-flight sessions: active_sessions=2 rx_pps=50
+2026/12/14 05:47:16.098616 DRAIN: waiting for in-flight sessions: active_sessions=2 rx_pps=50
+2026/12/14 05:47:18.098393 DRAIN: waiting for in-flight sessions: active_sessions=2 rx_pps=50
+2026/12/14 05:47:20.098649 DRAIN: waiting for in-flight sessions: active_sessions=1 rx_pps=25
+2026/12/14 05:47:22.097819 DRAIN: waiting for in-flight sessions: active_sessions=1 rx_pps=25
+2026/12/14 05:47:24.098655 DRAIN: waiting for in-flight sessions: active_sessions=1 rx_pps=24
+2026/12/14 05:47:26.098649 DRAIN: waiting for in-flight sessions: active_sessions=1 rx_pps=25
+2026/12/14 05:47:28.098660 DRAIN: waiting for in-flight sessions: active_sessions=1 rx_pps=25
+2026/12/14 05:47:30.098580 DRAIN: waiting for in-flight sessions: active_sessions=1 rx_pps=25
+2026/12/14 05:47:32.097756 DRAIN: waiting for in-flight sessions: active_sessions=1 rx_pps=25
+2026/12/14 05:47:34.098030 DRAIN: waiting for in-flight sessions: active_sessions=1 rx_pps=25
+2026/12/14 05:47:36.098172 DRAIN: waiting for in-flight sessions: active_sessions=1 rx_pps=25
+2026/12/14 05:47:38.098455 DRAIN: waiting for in-flight sessions: active_sessions=1 rx_pps=25
+2026/12/14 05:47:40.098314 DRAIN: waiting for in-flight sessions: active_sessions=1 rx_pps=25
+2026/12/14 05:47:42.029444 DRAIN: complete after 29.9s: all in-flight sessions finished (active_sessions=0); safe to release VF
+2026/12/14 05:47:42.040895 SIGNAL terminated received (active_sessions=0 draining=true)
+2026/12/14 05:47:42.041121 EXIT: active_sessions=0 sessions_created=40 closed_fin=40 closed_idle=0 closed_forced=0 rx=40708 tx=40708 seq_gaps=0 rejected_new=0

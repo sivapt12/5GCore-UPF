@@ -42,7 +42,10 @@ wait_until() { # wait_until <timeout_s> <interval_s> <description> <cmd...>
 }
 
 BG_PIDS=()
-cleanup_bg() { for p in "${BG_PIDS[@]:-}"; do kill "$p" 2>/dev/null || true; done; }
+cleanup_bg() {
+  for p in "${BG_PIDS[@]:-}"; do kill "$p" 2>/dev/null || true; done
+  pkill -f "kubectl --context kind-$CLUSTER -n $NS logs -f" 2>/dev/null || true
+}
 trap cleanup_bg EXIT
 
 # ---------------------------------------------------------------- setup
