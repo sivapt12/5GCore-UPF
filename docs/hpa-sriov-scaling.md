@@ -423,10 +423,11 @@ create a hot spot), with existing sessions always pinned.
    MWAITX on the mlx5 CQ is in C1 (open question 5).
 8. Kubernetes ≥ 1.30 (`ContainerResource` HPA GA).
 
-## 12. Runnable PoC on kind (`poc/hpa-dpdk/`)
+## 12. Runnable PoC on kind or an existing cluster (`poc/hpa-dpdk/`)
 
-The cloud VM has no SR-IOV hardware, so the PoC reproduces the lifecycle and
-the scaling rule with components that run anywhere.
+The PoC needs no SR-IOV hardware, so it reproduces the lifecycle and
+the scaling rule with components that run anywhere: on a throw-away kind
+cluster, or on an existing Kubernetes cluster.
 
 | Production | PoC |
 |---|---|
@@ -475,7 +476,42 @@ Phases:
   signal goes to 0, and after 300s the HPA removes 1 pod per 30s down to 2.
   Each victim drains with zero loss.
 
-### Recorded run (`poc/hpa-dpdk/evidence/run-20261214T120759Z/`)
+### Run it on an existing cluster
+
+Set `KUBE_CONTEXT` and `demo.sh` deploys to that cluster instead of creating
+kind. Nothing outside the `hpa-poc` namespace, the monitoring namespace and one
+node-status patch is changed. The full variable list and notes are in
+[`poc/hpa-dpdk/README.md`](../poc/hpa-dpdk/README.md).
+
+```bash
+cd poc/hpa-dpdk
+export KUBE_CONTEXT=<context>
+export REGISTRY=registry.example.com/hpa-poc   # build and push; PLATFORM=linux/amd64 if the build host differs
+./demo.sh preflight                            # read-only checks
+./demo.sh all                                  # setup + part 1 + part 2
+./demo.sh teardown                             # TEARDOWN_MONITORING=1 / TEARDOWN_METRICS_SERVER=1 remove add-ons
+```
+
+What differs from kind:
+
+* **Images** are built, tagged `<REGISTRY>/hpa-dpdk-app` and `<REGISTRY>/testpmd`, pushed, and pulled with
+  `imagePullPolicy: Always`. `SKIP_IMAGE_BUILD=1` uses images already on the nodes.
+* **Metrics APIs.** metrics-server is reused if `metrics.k8s.io` is already served. The Prometheus Adapter
+  is refused if KEDA or another adapter already serves `custom.metrics.k8s.io` or
+  `external.metrics.k8s.io` (`ALLOW_METRICS_API_TAKEOVER=1` overrides).
+* **VF pool.** The finite `poc.dpdk.io/vf` resource is patched onto one worker node (`VF_NODE`).
+  `ADVERTISE_VF=0` with `VF_RESOURCE=<real resource>` uses a real device-plugin pool instead.
+* **Capacity.** One node needs about 6 free CPUs, because part 2 scales to 4 pods that each
+  pin 1 CPU, next to Prometheus and the traffic generator.
+* `./demo.sh render` prints the manifests with the chosen images and resource name, and
+  `validate.sh` checks them with kubeconform.
+
+### Recorded runs
+
+Run on kind: `poc/hpa-dpdk/evidence/run-20261214T120759Z/`. Run through the existing-cluster path
+(registry images, namespace and add-ons torn down first): `poc/hpa-dpdk/evidence/run-20261215T051338Z/`.
+
+### Recorded run on kind (`poc/hpa-dpdk/evidence/run-20261214T120759Z/`)
 
 Recorded on 14 Dec 2026, 17:38–17:52 IST. Both parts passed.
 
@@ -488,7 +524,29 @@ Recorded on 14 Dec 2026, 17:38–17:52 IST. Both parts passed.
 | 2e, drop | C0 fell below 1% on every vCPU 80s after the drop. The first scale-in came 296s later, then 4 → 3 → 2 at a 30s interval |
 | Drain | 2 pods drained (23.6s and 0s). 858,681 packets sent and acked, 0 lost, 0 sessions rejected, 0 force-closed |
 
-`hpa-dpdk-demo.png` in the run directory plots cgroup CPU, useful
+### Recorded run through the existing-cluster path (`poc/hpa-dpdk/evidence/run-20261215T051338Z/`)
+
+Recorded on 15 Dec 2026, 10:43–11:00 IST. The same kind cluster was addressed as an existing cluster
+(`KUBE_CONTEXT=kind-hpa-dpdk`). `demo.sh teardown` with `TEARDOWN_MONITORING=1` ran first and removed
+`hpa-poc`, both Helm releases, the monitoring namespace and the VF pool patch. `demo.sh all` then
+rebuilt and pushed the images to a local registry (`REGISTRY=localhost:5001/hpa-poc`), reinstalled Prometheus and the
+Adapter, re-advertised the pool, and ran both parts. The node pulled the images from the
+registry. metrics-server was reused. Both parts passed.
+
+| Phase | Result |
+| --- | --- |
+| Part 1, CPU HPA on testpmd | Scaled 1 → 4 replicas while forwarding 0 PPS |
+| 2b, idle | Held at 2; interrupt-mode pod stayed at 1 |
+| 2c, hot spot | One pod at 73.87% while the average was 36.94%. First scale-out 43s after the hot spot started, and 2 → 4 took 96s |
+| 2d, spread | Held at 4 → 4 |
+| 2e, drop | C0 below 1% on every vCPU after 76s. First scale-in 297s later, then 4 → 3 → 2 |
+| Drain | 2 pods drained. 0 packets lost, 0 sessions rejected, 0 force-closed |
+
+This proves the deployment path (registry images, add-on detection, namespace-scoped changes, teardown) on a cluster
+addressed by context. It was not run on a multi-node or kubeadm cluster, so node sizing, the Adapter takeover guard against a real
+KEDA install, and a CNI other than kind's remain to be confirmed on the target cluster.
+
+`hpa-dpdk-demo.png` in each run directory plots cgroup CPU, useful
 utilisation (with the 60% line), max-vCPU C0 (log scale, with the 1% line),
 PPS, the signal and desired replicas, and pod counts and loss.
 
