@@ -1,0 +1,609 @@
+
+==================== SETUP (existing cluster, context kind-hpa-dpdk)  [05:13:38Z] ====================
+
+==================== PREFLIGHT (existing cluster, context kind-hpa-dpdk)  [05:13:38Z] ====================
+[05:13:38Z] server v1.33.1, 1 node(s)
+[05:13:38Z] VF pool: 4 x poc.dpdk.io/vf would be advertised on node hpa-dpdk-control-plane (allocatable CPU 8000m)
+[05:13:38Z] v1beta1.custom.metrics.k8s.io: free or already served by this PoC's Prometheus Adapter
+[05:13:38Z] v1beta1.external.metrics.k8s.io: free or already served by this PoC's Prometheus Adapter
+[05:13:38Z] metrics.k8s.io is served: metrics-server will be reused
+[05:13:38Z] images: app=localhost:5001/hpa-poc/hpa-dpdk-app:dev testpmd=localhost:5001/hpa-poc/testpmd:dev pullPolicy=Always
+[05:13:38Z] building images
+sha256:5edaf594e59f767ac5a62822d0daa01fcc34e45fd7cee7d21328014bdc6fac98
+sha256:487f5098b5500429f3f8b977c50d5fbad68d489a0d1e50562d433fe476c400fb
+[05:13:39Z] pushing images to localhost:5001/hpa-poc
+The push refers to repository [localhost:5001/hpa-poc/hpa-dpdk-app]
+25f1d6b1951a: Mounted from probe/alpine
+e8675d99daf1: Pushed
+44136fa355b3: Pushed
+d9cf5456d568: Pushed
+dev: digest: sha256:5edaf594e59f767ac5a62822d0daa01fcc34e45fd7cee7d21328014bdc6fac98 size: 855
+The push refers to repository [localhost:5001/hpa-poc/testpmd]
+44136fa355b3: Mounted from hpa-poc/hpa-dpdk-app
+7b3d1994499c: Pushed
+0ea2ecb328db: Pushed
+245c91b0e5fd: Pushed
+846497aa8854: Pushed
+dev: digest: sha256:487f5098b5500429f3f8b977c50d5fbad68d489a0d1e50562d433fe476c400fb size: 855
+[05:13:40Z] metrics-server already serving metrics.k8s.io: reusing it
+[05:13:40Z] Prometheus + Prometheus Adapter (namespace monitoring)
+Release "prometheus" does not exist. Installing it now.
+NAME: prometheus
+LAST DEPLOYED: Tue Dec 15 05:13:41 2026
+NAMESPACE: monitoring
+STATUS: deployed
+REVISION: 1
+TEST SUITE: None
+NOTES:
+The Prometheus server can be accessed via port 80 on the following DNS name from within your cluster:
+prometheus-server.monitoring.svc.cluster.local
+
+
+Get the Prometheus server URL by running these commands in the same shell:
+  export POD_NAME=$(kubectl get pods --namespace monitoring -l "app.kubernetes.io/name=prometheus,app.kubernetes.io/instance=prometheus" -o jsonpath="{.items[0].metadata.name}")
+  kubectl --namespace monitoring port-forward $POD_NAME 9090
+#################################################################################
+######   WARNING: Persistence is disabled!!! You will lose your data when   #####
+######            the Server pod is terminated.                             #####
+#################################################################################
+
+
+
+
+
+For more information on running Prometheus, visit:
+https://prometheus.io/
+Release "prometheus-adapter" does not exist. Installing it now.
+NAME: prometheus-adapter
+LAST DEPLOYED: Tue Dec 15 05:14:16 2026
+NAMESPACE: monitoring
+STATUS: deployed
+REVISION: 1
+TEST SUITE: None
+NOTES:
+prometheus-adapter has been deployed.
+In a few minutes you should be able to list metrics using the following command(s):
+
+  kubectl get --raw /apis/custom.metrics.k8s.io/v1beta1
+
+  kubectl get --raw /apis/external.metrics.k8s.io/v1beta1
+node/hpa-dpdk-control-plane patched
+[05:14:57Z] OK: node hpa-dpdk-control-plane advertises the VF pool (7s)
+[05:14:57Z] node hpa-dpdk-control-plane VF pool: 4 x poc.dpdk.io/vf
+[05:14:57Z] OK: metrics.k8s.io and custom.metrics.k8s.io APIs available (0s)
+namespace/hpa-poc created
+
+==================== PART 1: CPU-based HPA on real DPDK testpmd (0 PPS)  [05:14:57Z] ====================
+namespace/hpa-poc unchanged
+deployment.apps/testpmd created
+horizontalpodautoscaler.autoscaling/testpmd-cpu created
+Waiting for deployment "testpmd" rollout to finish: 0 of 1 updated replicas are available...
+deployment "testpmd" successfully rolled out
+[05:14:58Z] testpmd is forwarding nothing (net_null with no-rx=1); its PMD lcore still spins:
+--- [05:14:58Z] t=0s
+testpmd-cpu   Deployment/testpmd   cpu: <unknown>/70%   1     4     0     1s
+--- [05:15:13Z] t=15s
+testpmd-cpu   Deployment/testpmd   cpu: <unknown>/70%   1     4     1     17s
+testpmd-69d5f848dd-fzd2b   491m   20Mi   
+--- [05:15:29Z] t=31s
+testpmd-cpu   Deployment/testpmd   cpu: <unknown>/70%   1     4     1     32s
+testpmd-69d5f848dd-fzd2b   492m   20Mi   
+--- [05:15:44Z] t=46s
+testpmd-cpu   Deployment/testpmd   cpu: 100%/70%   1     4     1     47s
+testpmd-69d5f848dd-fzd2b   501m   20Mi   
+--- [05:15:59Z] t=61s
+testpmd-cpu   Deployment/testpmd   cpu: 100%/70%   1     4     2     62s
+testpmd-69d5f848dd-fzd2b   500m   20Mi   
+testpmd-69d5f848dd-j55kf   498m   20Mi   
+--- [05:16:14Z] t=76s
+testpmd-cpu   Deployment/testpmd   cpu: 100%/70%   1     4     2     77s
+testpmd-69d5f848dd-fzd2b   500m   20Mi   
+testpmd-69d5f848dd-j55kf   500m   20Mi   
+--- [05:16:29Z] t=91s
+testpmd-cpu   Deployment/testpmd   cpu: 100%/70%   1     4     3     92s
+testpmd-69d5f848dd-fzd2b   501m   20Mi   
+testpmd-69d5f848dd-j55kf   499m   20Mi   
+testpmd-69d5f848dd-zbxq4   500m   20Mi   
+--- [05:16:44Z] t=106s
+testpmd-cpu   Deployment/testpmd   cpu: 100%/70%   1     4     3     107s
+testpmd-69d5f848dd-fzd2b   501m   20Mi   
+testpmd-69d5f848dd-j55kf   502m   20Mi   
+testpmd-69d5f848dd-zbxq4   501m   20Mi   
+--- [05:16:59Z] t=121s
+testpmd-cpu   Deployment/testpmd   cpu: 100%/70%   1     4     4     2m2s
+testpmd-69d5f848dd-55nkt   498m   20Mi   
+testpmd-69d5f848dd-fzd2b   501m   20Mi   
+testpmd-69d5f848dd-j55kf   500m   20Mi   
+testpmd-69d5f848dd-zbxq4   500m   20Mi   
+[05:17:00Z] testpmd port statistics from testpmd-69d5f848dd-55nkt (proves 0 packets/s):
+  RX-packets: 0          RX-missed: 0          RX-bytes:  0
+  Rx-pps:            0          Rx-bps:            0
+
+[05:17:31Z] PART 1 RESULT: CPU HPA scaled testpmd 1 -> 4 replicas while forwarding 0 PPS. CPU is not a load signal for poll-mode apps.
+TIME                   REASON                         MESSAGE
+2026-12-15T05:15:27Z   FailedGetResourceMetric        failed to get cpu utilization: did not receive metrics for targeted pods (pods might be unready)
+2026-12-15T05:15:27Z   FailedComputeMetricsReplicas   invalid metrics (1 invalid out of 1), first error is: failed to get cpu resource metric value: failed to get cpu utilization: did not receive metrics for targeted pods (pods might be unready)
+2026-12-15T05:15:42Z   SuccessfulRescale              New size: 2; reason: cpu resource utilization (percentage of request) above target
+2026-12-15T05:16:12Z   SuccessfulRescale              New size: 3; reason: cpu resource utilization (percentage of request) above target
+2026-12-15T05:16:42Z   SuccessfulRescale              New size: 4; reason: cpu resource utilization (percentage of request) above target
+deployment.apps "testpmd" deleted
+horizontalpodautoscaler.autoscaling "testpmd-cpu" deleted
+
+==================== PART 2: useful-CPU-utilisation HPA (max across pods out, all-vCPU C0 in)  [05:17:31Z] ====================
+namespace/hpa-poc unchanged
+serviceaccount/pmd-app created
+role.rbac.authorization.k8s.io/pmd-app-deletion-cost created
+rolebinding.rbac.authorization.k8s.io/pmd-app-deletion-cost created
+service/pmd-app created
+deployment.apps/pmd-app created
+horizontalpodautoscaler.autoscaling/pmd-app created
+deployment.apps/pmd-app-irq created
+horizontalpodautoscaler.autoscaling/pmd-app-irq-cpu created
+serviceaccount/trafficgen created
+role.rbac.authorization.k8s.io/trafficgen-endpoints created
+rolebinding.rbac.authorization.k8s.io/trafficgen-endpoints created
+deployment.apps/trafficgen created
+[05:17:31Z] OK: threshold recording rules loaded (0s)
+[05:17:32Z] thresholds (single source: monitoring/prometheus-values.yaml): scale out if ANY pod util > 60%, scale in if C0 < 1% on ALL vCPUs of ALL pods
+[05:17:32Z] HPA minReplicas=2 scaleDown.stabilizationWindowSeconds=300
+Waiting for deployment "trafficgen" rollout to finish: 0 of 1 updated replicas are available...
+deployment "trafficgen" successfully rolled out
+Waiting for deployment "pmd-app" rollout to finish: 0 of 2 updated replicas are available...
+Waiting for deployment "pmd-app" rollout to finish: 1 of 2 updated replicas are available...
+deployment "pmd-app" successfully rolled out
+deployment "pmd-app-irq" successfully rolled out
+
+==================== 2a. readiness gating (EAL -> VF bind -> mempool -> workers)  [05:17:40Z] ====================
+2026/12/15 05:17:32.502500 pmd-app starting pod=pmd-app-64668dc87-ftnwp workers=2 rx_mode=polling work_per_packet=200µs data_port=udp/2152 mgmt=:8080
+2026/12/15 05:17:32.503063 INIT eal_init  : EAL init, main lcore + 2 worker lcores (readiness=503 until all phases complete)
+2026/12/15 05:17:37.503505 INIT eal_init done: lcores=3
+2026/12/15 05:17:38.504602 INIT vf_bind  done: port udp/2152 bound with 2 RX queues (SO_REUSEPORT ~ RSS)
+2026/12/15 05:17:38.567435 INIT mempool  done: 64 MiB populated (32768 x 2KiB mbufs)
+2026/12/15 05:17:38.567624 INIT workers  done: 2 poll-mode workers spinning
+2026/12/15 05:17:38.567640 READY: all init phases complete; /readyz now 200
+[05:17:40Z] pod started=2026-12-15T05:17:31Z Ready=2026-12-15T05:17:40Z
+
+==================== 2b. idle: polling PMD burns its full CPU, useful utilisation ~0, HPA holds the floor  [05:17:40Z] ====================
+[05:18:05Z] OK: external metrics API serving pmd_scaling_signal (25s)
+[05:18:20Z] OK: HPA has a metric value (15s)
+[05:18:20Z] OK: HPA at minReplicas=2 (0s)
+NAME                           CPU(cores)   MEMORY(bytes)   
+pmd-app-64668dc87-ftnwp        1001m        67Mi            
+pmd-app-64668dc87-rg4fq        1001m        67Mi            
+pmd-app-irq-6d6bc444df-856bv   1m           66Mi            
+NAME              REFERENCE                TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+pmd-app           Deployment/pmd-app       0/1           2         4         2          80s
+pmd-app-irq-cpu   Deployment/pmd-app-irq   cpu: 0%/60%   1         2         1          80s
+    useful CPU util per pod: rg4fq=0.0% ftnwp=0.0% | avg=0.00% max=0.00%
+    max-vCPU C0 per pod: rg4fq=0.00% ftnwp=0.00% | max over all vCPUs=0.00%  => pmd_scaling_signal=0.00
+{"metric":"pmd_scaling_signal","labels":{"app":"pmd-app","namespace":"hpa-poc"},"value":"0"}
+[05:18:51Z] => polling pods: cgroup CPU = limit (a Resource CPU HPA would scale them out, cf. part 1); useful C0 < 1% on all vCPUs -> signal 0 -> held at minReplicas=2.
+[05:18:51Z] => interrupt-mode pod: cgroup CPU ~0, so its plain Resource CPU HPA (60%) correctly stays at 1.
+
+==================== 2c. HOT SPOT: 60 sessions x 60 pps all pinned to ONE pod, the others idle  [05:18:51Z] ====================
+{"pps":60,"sessions":60,"steer":"pin"}
+--- [05:18:51Z]
+pmd-app   Deployment/pmd-app   0/1   2     4     2     80s
+    pmd-app-64668dc87-ftnwp 1/1 Running 10.244.0.51
+    pmd-app-64668dc87-rg4fq 1/1 Running 10.244.0.53
+    tg: 2026/12/15 05:18:51.667735 LOAD: profile changed -> target_sessions=60 pps_per_session=60 steer=pin (existing sessions run to completion)
+    useful CPU util per pod: rg4fq=0.0% ftnwp=0.0% | avg=0.00% max=0.00%
+    max-vCPU C0 per pod: rg4fq=0.00% ftnwp=0.00% | max over all vCPUs=0.00%  => pmd_scaling_signal=0.00
+--- [05:19:02Z]
+pmd-app   Deployment/pmd-app   1/1   2     4     2     91s
+    pmd-app-64668dc87-ftnwp 1/1 Running 10.244.0.51
+    pmd-app-64668dc87-rg4fq 1/1 Running 10.244.0.53
+    tg: 2026/12/15 05:18:57.525170 LOAD: target=60 active=60 tx_pps=3599 ack_pps=3600 completed=0 lost_pkts=0 rejected_sessions=0 | backends: ftnwp(ready,active=60,lost=0) rg4fq(ready,active=0,lost=0)
+    useful CPU util per pod: rg4fq=0.0% ftnwp=11.9% | avg=5.97% max=11.95%
+    max-vCPU C0 per pod: rg4fq=0.00% ftnwp=12.29% | max over all vCPUs=12.29%  => pmd_scaling_signal=1.00
+--- [05:19:12Z]
+pmd-app   Deployment/pmd-app   1/1   2     4     2     101s
+    pmd-app-64668dc87-ftnwp 1/1 Running 10.244.0.51
+    pmd-app-64668dc87-rg4fq 1/1 Running 10.244.0.53
+    tg: 2026/12/15 05:19:12.525123 LOAD: target=60 active=60 tx_pps=3593 ack_pps=3595 completed=1 lost_pkts=0 rejected_sessions=0 | backends: ftnwp(ready,active=60,lost=0) rg4fq(ready,active=0,lost=0)
+    useful CPU util per pod: rg4fq=0.0% ftnwp=39.8% | avg=19.91% max=39.83%
+    max-vCPU C0 per pod: rg4fq=0.00% ftnwp=40.84% | max over all vCPUs=40.84%  => pmd_scaling_signal=1.00
+--- [05:19:23Z]
+pmd-app   Deployment/pmd-app   1/1   2     4     2     112s
+    pmd-app-64668dc87-ftnwp 1/1 Running 10.244.0.51
+    pmd-app-64668dc87-rg4fq 1/1 Running 10.244.0.53
+    tg: 2026/12/15 05:19:22.525475 LOAD: target=60 active=60 tx_pps=3563 ack_pps=3563 completed=16 lost_pkts=0 rejected_sessions=0 | backends: ftnwp(ready,active=60,lost=0) rg4fq(ready,active=0,lost=0)
+    useful CPU util per pod: rg4fq=0.0% ftnwp=67.5% | avg=33.76% max=67.52%
+    max-vCPU C0 per pod: rg4fq=0.00% ftnwp=69.23% | max over all vCPUs=69.23%  => pmd_scaling_signal=1.15
+[05:19:34Z] FIRST SCALE-OUT after 43s: average util across ready pods=36.94% (< 60%: an average-based HPA would NOT scale), max=73.87% (> 60%)
+--- [05:19:34Z]
+pmd-app   Deployment/pmd-app   1235m/1   2     4     2     2m3s
+    pmd-app-64668dc87-ftnwp 1/1 Running 10.244.0.51
+    pmd-app-64668dc87-qlfz8 0/1 Running 10.244.0.55
+    pmd-app-64668dc87-rg4fq 1/1 Running 10.244.0.53
+    tg: 2026/12/15 05:19:33.790667 STEER: backend discovered pod=pmd-app-64668dc87-qlfz8 ip=10.244.0.55 ready=false
+    useful CPU util per pod: rg4fq=0.0% ftnwp=73.9% | avg=36.94% max=73.87%
+    max-vCPU C0 per pod: rg4fq=0.00% ftnwp=78.39% | max over all vCPUs=78.39%  => pmd_scaling_signal=1.23
+--- [05:19:44Z]
+pmd-app   Deployment/pmd-app   1235m/1   2     4     2     2m13s
+    pmd-app-64668dc87-ftnwp 1/1 Running 10.244.0.51
+    pmd-app-64668dc87-qlfz8 1/1 Running 10.244.0.55
+    pmd-app-64668dc87-rg4fq 1/1 Running 10.244.0.53
+    tg: 2026/12/15 05:19:42.525153 LOAD: target=60 active=60 tx_pps=3541 ack_pps=3548 completed=48 lost_pkts=0 rejected_sessions=0 | backends: ftnwp(ready,active=60,lost=0) qlfz8(ready,active=0,lost=0) rg4fq(ready,active=0,lost=0)
+    useful CPU util per pod: rg4fq=0.0% ftnwp=73.6% | avg=36.81% max=73.61%
+    max-vCPU C0 per pod: rg4fq=0.00% ftnwp=85.10% | max over all vCPUs=85.10%  => pmd_scaling_signal=1.23
+--- [05:19:55Z]
+pmd-app   Deployment/pmd-app   1226m/1   2     4     3     2m24s
+    pmd-app-64668dc87-ftnwp 1/1 Running 10.244.0.51
+    pmd-app-64668dc87-qlfz8 1/1 Running 10.244.0.55
+    pmd-app-64668dc87-rg4fq 1/1 Running 10.244.0.53
+    tg: 2026/12/15 05:19:52.525666 LOAD: target=60 active=60 tx_pps=3559 ack_pps=3563 completed=66 lost_pkts=0 rejected_sessions=0 | backends: ftnwp(ready,active=60,lost=0) qlfz8(ready,active=0,lost=0) rg4fq(ready,active=0,lost=0)
+    useful CPU util per pod: rg4fq=0.0% ftnwp=73.8% qlfz8=0.0% | avg=24.59% max=73.77%
+    max-vCPU C0 per pod: rg4fq=0.00% ftnwp=84.86% qlfz8=0.00% | max over all vCPUs=84.86%  => pmd_scaling_signal=1.23
+--- [05:20:05Z]
+pmd-app   Deployment/pmd-app   1232m/1   2     4     3     2m34s
+    pmd-app-64668dc87-ftnwp 1/1 Running 10.244.0.51
+    pmd-app-64668dc87-j5zt7 0/1 Running 10.244.0.56
+    pmd-app-64668dc87-qlfz8 1/1 Running 10.244.0.55
+    pmd-app-64668dc87-rg4fq 1/1 Running 10.244.0.53
+    tg: 2026/12/15 05:20:03.858541 STEER: backend discovered pod=pmd-app-64668dc87-j5zt7 ip=10.244.0.56 ready=false
+    useful CPU util per pod: rg4fq=0.0% ftnwp=74.0% qlfz8=0.0% | avg=24.67% max=74.02%
+    max-vCPU C0 per pod: rg4fq=0.00% ftnwp=77.35% qlfz8=0.00% | max over all vCPUs=77.35%  => pmd_scaling_signal=1.23
+--- [05:20:16Z]
+pmd-app   Deployment/pmd-app   1232m/1   2     4     3     2m45s
+    pmd-app-64668dc87-ftnwp 1/1 Running 10.244.0.51
+    pmd-app-64668dc87-j5zt7 1/1 Running 10.244.0.56
+    pmd-app-64668dc87-qlfz8 1/1 Running 10.244.0.55
+    pmd-app-64668dc87-rg4fq 1/1 Running 10.244.0.53
+    tg: 2026/12/15 05:20:12.525761 LOAD: target=60 active=60 tx_pps=3564 ack_pps=3559 completed=91 lost_pkts=0 rejected_sessions=0 | backends: ftnwp(ready,active=60,lost=0) j5zt7(ready,active=0,lost=0) qlfz8(ready,active=0,lost=0) rg4fq(ready,active=0,lost=0)
+    useful CPU util per pod: rg4fq=0.0% ftnwp=74.1% qlfz8=0.0% | avg=24.70% max=74.11%
+    max-vCPU C0 per pod: rg4fq=0.00% ftnwp=76.87% qlfz8=0.00% | max over all vCPUs=76.87%  => pmd_scaling_signal=1.24
+--- [05:20:26Z]
+pmd-app   Deployment/pmd-app   1235m/1   2     4     4     2m55s
+    pmd-app-64668dc87-ftnwp 1/1 Running 10.244.0.51
+    pmd-app-64668dc87-j5zt7 1/1 Running 10.244.0.56
+    pmd-app-64668dc87-qlfz8 1/1 Running 10.244.0.55
+    pmd-app-64668dc87-rg4fq 1/1 Running 10.244.0.53
+    tg: 2026/12/15 05:20:22.524940 LOAD: target=60 active=60 tx_pps=3563 ack_pps=3563 completed=101 lost_pkts=0 rejected_sessions=0 | backends: ftnwp(ready,active=60,lost=0) j5zt7(ready,active=0,lost=0) qlfz8(ready,active=0,lost=0) rg4fq(ready,active=0,lost=0)
+    useful CPU util per pod: rg4fq=0.0% ftnwp=74.1% qlfz8=0.0% j5zt7=0.0% | avg=18.53% max=74.14%
+    max-vCPU C0 per pod: rg4fq=0.00% ftnwp=79.39% qlfz8=0.00% j5zt7=0.00% | max over all vCPUs=79.39%  => pmd_scaling_signal=1.24
+[05:20:27Z] hot-spot scale-out 2 -> 4 took 96s (one pod above 60% is enough; pinning keeps it hot, so it continues to maxReplicas)
+
+==================== 2d. SPREAD: same load, new sessions hashed over all ready pods -> dead band -> hold  [05:20:27Z] ====================
+{"pps":60,"sessions":60,"steer":"hash"}
+--- [05:20:27Z]
+pmd-app   Deployment/pmd-app   1235m/1   2     4     4     2m56s
+    pmd-app-64668dc87-ftnwp 1/1 Running 10.244.0.51
+    pmd-app-64668dc87-j5zt7 1/1 Running 10.244.0.56
+    pmd-app-64668dc87-qlfz8 1/1 Running 10.244.0.55
+    pmd-app-64668dc87-rg4fq 1/1 Running 10.244.0.53
+    tg: 2026/12/15 05:20:27.578547 LOAD: profile changed -> target_sessions=60 pps_per_session=60 steer=hash (existing sessions run to completion)
+    useful CPU util per pod: rg4fq=0.0% ftnwp=74.1% qlfz8=0.0% j5zt7=0.0% | avg=18.53% max=74.14%
+    max-vCPU C0 per pod: rg4fq=0.00% ftnwp=79.39% qlfz8=0.00% j5zt7=0.00% | max over all vCPUs=79.39%  => pmd_scaling_signal=1.24
+--- [05:20:48Z]
+pmd-app   Deployment/pmd-app   1150m/1   2     4     4     3m17s
+    pmd-app-64668dc87-ftnwp 1/1 Running 10.244.0.51
+    pmd-app-64668dc87-j5zt7 1/1 Running 10.244.0.56
+    pmd-app-64668dc87-qlfz8 1/1 Running 10.244.0.55
+    pmd-app-64668dc87-rg4fq 1/1 Running 10.244.0.53
+    tg: 2026/12/15 05:20:47.524869 LOAD: target=60 active=60 tx_pps=3527 ack_pps=3527 completed=146 lost_pkts=0 rejected_sessions=0 | backends: ftnwp(ready,active=35,lost=0) j5zt7(ready,active=8,lost=0) qlfz8(ready,active=9,lost=0) rg4fq(ready,active=8,lost=0)
+    useful CPU util per pod: rg4fq=1.3% ftnwp=68.2% qlfz8=1.8% j5zt7=1.8% | avg=18.31% max=68.23%
+    max-vCPU C0 per pod: rg4fq=2.31% ftnwp=69.15% qlfz8=2.90% j5zt7=2.52% | max over all vCPUs=69.15%  => pmd_scaling_signal=1.15
+--- [05:21:08Z]
+pmd-app   Deployment/pmd-app   1/1   2     4     4     3m37s
+    pmd-app-64668dc87-ftnwp 1/1 Running 10.244.0.51
+    pmd-app-64668dc87-j5zt7 1/1 Running 10.244.0.56
+    pmd-app-64668dc87-qlfz8 1/1 Running 10.244.0.55
+    pmd-app-64668dc87-rg4fq 1/1 Running 10.244.0.53
+    tg: 2026/12/15 05:21:07.525380 LOAD: target=60 active=60 tx_pps=3532 ack_pps=3534 completed=173 lost_pkts=0 rejected_sessions=0 | backends: ftnwp(ready,active=23,lost=0) j5zt7(ready,active=13,lost=0) qlfz8(ready,active=13,lost=0) rg4fq(ready,active=11,lost=0)
+    useful CPU util per pod: rg4fq=8.6% ftnwp=44.1% qlfz8=10.6% j5zt7=9.6% | avg=18.20% max=44.10%
+    max-vCPU C0 per pod: rg4fq=9.53% ftnwp=48.80% qlfz8=11.49% j5zt7=16.59% | max over all vCPUs=45.10%  => pmd_scaling_signal=1.00
+--- [05:21:29Z]
+pmd-app   Deployment/pmd-app   1/1   2     4     4     3m58s
+    pmd-app-64668dc87-ftnwp 1/1 Running 10.244.0.51
+    pmd-app-64668dc87-j5zt7 1/1 Running 10.244.0.56
+    pmd-app-64668dc87-qlfz8 1/1 Running 10.244.0.55
+    pmd-app-64668dc87-rg4fq 1/1 Running 10.244.0.53
+    tg: 2026/12/15 05:21:27.524736 LOAD: target=60 active=60 tx_pps=3574 ack_pps=3574 completed=202 lost_pkts=0 rejected_sessions=0 | backends: ftnwp(ready,active=16,lost=0) j5zt7(ready,active=15,lost=0) qlfz8(ready,active=13,lost=0) rg4fq(ready,active=16,lost=0)
+    useful CPU util per pod: rg4fq=16.9% ftnwp=26.1% qlfz8=16.3% j5zt7=15.1% | avg=18.60% max=26.08%
+    max-vCPU C0 per pod: rg4fq=24.10% ftnwp=35.53% qlfz8=27.37% j5zt7=19.47% | max over all vCPUs=35.53%  => pmd_scaling_signal=1.00
+--- [05:21:49Z]
+pmd-app   Deployment/pmd-app   1/1   2     4     4     4m18s
+    pmd-app-64668dc87-ftnwp 1/1 Running 10.244.0.51
+    pmd-app-64668dc87-j5zt7 1/1 Running 10.244.0.56
+    pmd-app-64668dc87-qlfz8 1/1 Running 10.244.0.55
+    pmd-app-64668dc87-rg4fq 1/1 Running 10.244.0.53
+    tg: 2026/12/15 05:21:47.525533 LOAD: target=60 active=60 tx_pps=3557 ack_pps=3557 completed=231 lost_pkts=0 rejected_sessions=0 | backends: ftnwp(ready,active=19,lost=0) j5zt7(ready,active=14,lost=0) qlfz8(ready,active=12,lost=0) rg4fq(ready,active=15,lost=0)
+    useful CPU util per pod: rg4fq=19.1% ftnwp=21.6% qlfz8=16.0% j5zt7=17.8% | avg=18.61% max=21.59%
+    max-vCPU C0 per pod: rg4fq=26.83% ftnwp=22.44% qlfz8=22.48% j5zt7=18.70% | max over all vCPUs=26.83%  => pmd_scaling_signal=1.00
+--- [05:22:09Z]
+pmd-app   Deployment/pmd-app   1/1   2     4     4     4m39s
+    pmd-app-64668dc87-ftnwp 1/1 Running 10.244.0.51
+    pmd-app-64668dc87-j5zt7 1/1 Running 10.244.0.56
+    pmd-app-64668dc87-qlfz8 1/1 Running 10.244.0.55
+    pmd-app-64668dc87-rg4fq 1/1 Running 10.244.0.53
+    tg: 2026/12/15 05:22:07.525092 LOAD: target=60 active=60 tx_pps=3548 ack_pps=3551 completed=259 lost_pkts=0 rejected_sessions=0 | backends: ftnwp(ready,active=14,lost=0) j5zt7(ready,active=16,lost=0) qlfz8(ready,active=16,lost=0) rg4fq(ready,active=14,lost=0)
+    useful CPU util per pod: rg4fq=17.9% ftnwp=20.6% qlfz8=16.8% j5zt7=18.5% | avg=18.44% max=20.59%
+    max-vCPU C0 per pod: rg4fq=20.56% ftnwp=22.72% qlfz8=18.33% j5zt7=21.07% | max over all vCPUs=22.72%  => pmd_scaling_signal=1.00
+[05:22:30Z] after spreading: replicas 4 -> 4 (no flapping between 1% and 60%)
+{"pod":"pmd-app-64668dc87-ftnwp","ready":true,"active":16,"sessions":219,"lost":0}
+{"pod":"pmd-app-64668dc87-j5zt7","ready":true,"active":14,"sessions":43,"lost":0}
+{"pod":"pmd-app-64668dc87-qlfz8","ready":true,"active":16,"sessions":46,"lost":0}
+{"pod":"pmd-app-64668dc87-rg4fq","ready":true,"active":14,"sessions":46,"lost":0}
+
+==================== 2e. LOAD DROP: 4 sessions x 1 pps -> C0 < 1% on all vCPUs -> scale-in  [05:22:30Z] ====================
+{"pps":1,"sessions":4,"steer":"hash"}
+[05:23:46Z] OK: C0 below 1% on every vCPU of every pod (signal 0) (76s)
+    useful CPU util per pod: rg4fq=0.0% ftnwp=0.0% qlfz8=0.5% j5zt7=0.2% | avg=0.17% max=0.49%
+    max-vCPU C0 per pod: rg4fq=0.00% ftnwp=0.00% qlfz8=0.90% j5zt7=0.32% | max over all vCPUs=0.90%  => pmd_scaling_signal=0.00
+[05:23:47Z] expect: HPA waits 300s (stabilization), then removes 1 pod / 30s down to minReplicas=2; each victim drains before exit
+--- [05:23:47Z]
+pmd-app   Deployment/pmd-app   1/1   2     4     4     6m16s
+    pmd-app-64668dc87-ftnwp 1/1 Running 10.244.0.51
+    pmd-app-64668dc87-j5zt7 1/1 Running 10.244.0.56
+    pmd-app-64668dc87-qlfz8 1/1 Running 10.244.0.55
+    pmd-app-64668dc87-rg4fq 1/1 Running 10.244.0.53
+    tg: 2026/12/15 05:23:42.524777 LOAD: target=4 active=4 tx_pps=4 ack_pps=4 completed=355 lost_pkts=0 rejected_sessions=0 | backends: ftnwp(ready,active=0,lost=0) j5zt7(ready,active=3,lost=0) qlfz8(ready,active=1,lost=0) rg4fq(ready,active=0,lost=0)
+    useful CPU util per pod: rg4fq=0.0% ftnwp=0.0% qlfz8=0.5% j5zt7=0.2% | avg=0.17% max=0.49%
+    max-vCPU C0 per pod: rg4fq=0.00% ftnwp=0.00% qlfz8=0.90% j5zt7=0.32% | max over all vCPUs=0.90%  => pmd_scaling_signal=0.00
+--- [05:24:02Z]
+pmd-app   Deployment/pmd-app   0/1   2     4     4     6m31s
+    pmd-app-64668dc87-ftnwp 1/1 Running 10.244.0.51
+    pmd-app-64668dc87-j5zt7 1/1 Running 10.244.0.56
+    pmd-app-64668dc87-qlfz8 1/1 Running 10.244.0.55
+    pmd-app-64668dc87-rg4fq 1/1 Running 10.244.0.53
+    tg: 2026/12/15 05:24:02.525593 LOAD: target=4 active=4 tx_pps=3 ack_pps=3 completed=357 lost_pkts=0 rejected_sessions=0 | backends: ftnwp(ready,active=2,lost=0) j5zt7(ready,active=2,lost=0) qlfz8(ready,active=0,lost=0) rg4fq(ready,active=0,lost=0)
+    useful CPU util per pod: rg4fq=0.0% ftnwp=0.0% qlfz8=0.0% j5zt7=0.1% | avg=0.02% max=0.06%
+    max-vCPU C0 per pod: rg4fq=0.00% ftnwp=0.01% qlfz8=0.05% j5zt7=0.08% | max over all vCPUs=0.08%  => pmd_scaling_signal=0.00
+--- [05:24:18Z]
+pmd-app   Deployment/pmd-app   0/1   2     4     4     6m47s
+    pmd-app-64668dc87-ftnwp 1/1 Running 10.244.0.51
+    pmd-app-64668dc87-j5zt7 1/1 Running 10.244.0.56
+    pmd-app-64668dc87-qlfz8 1/1 Running 10.244.0.55
+    pmd-app-64668dc87-rg4fq 1/1 Running 10.244.0.53
+    tg: 2026/12/15 05:24:17.525050 LOAD: target=4 active=4 tx_pps=3 ack_pps=3 completed=359 lost_pkts=0 rejected_sessions=0 | backends: ftnwp(ready,active=1,lost=0) j5zt7(ready,active=1,lost=0) qlfz8(ready,active=0,lost=0) rg4fq(ready,active=2,lost=0)
+    useful CPU util per pod: rg4fq=0.0% ftnwp=0.0% qlfz8=0.0% j5zt7=0.1% | avg=0.02% max=0.06%
+    max-vCPU C0 per pod: rg4fq=0.00% ftnwp=0.04% qlfz8=0.01% j5zt7=0.07% | max over all vCPUs=0.07%  => pmd_scaling_signal=0.00
+--- [05:24:33Z]
+pmd-app   Deployment/pmd-app   0/1   2     4     4     7m2s
+    pmd-app-64668dc87-ftnwp 1/1 Running 10.244.0.51
+    pmd-app-64668dc87-j5zt7 1/1 Running 10.244.0.56
+    pmd-app-64668dc87-qlfz8 1/1 Running 10.244.0.55
+    pmd-app-64668dc87-rg4fq 1/1 Running 10.244.0.53
+    tg: 2026/12/15 05:24:32.524665 LOAD: target=4 active=4 tx_pps=3 ack_pps=3 completed=360 lost_pkts=0 rejected_sessions=0 | backends: ftnwp(ready,active=1,lost=0) j5zt7(ready,active=0,lost=0) qlfz8(ready,active=1,lost=0) rg4fq(ready,active=2,lost=0)
+    useful CPU util per pod: rg4fq=0.0% ftnwp=0.0% qlfz8=0.0% j5zt7=0.0% | avg=0.02% max=0.03%
+    max-vCPU C0 per pod: rg4fq=0.06% ftnwp=0.05% qlfz8=0.00% j5zt7=0.04% | max over all vCPUs=0.06%  => pmd_scaling_signal=0.00
+--- [05:24:49Z]
+pmd-app   Deployment/pmd-app   0/1   2     4     4     7m18s
+    pmd-app-64668dc87-ftnwp 1/1 Running 10.244.0.51
+    pmd-app-64668dc87-j5zt7 1/1 Running 10.244.0.56
+    pmd-app-64668dc87-qlfz8 1/1 Running 10.244.0.55
+    pmd-app-64668dc87-rg4fq 1/1 Running 10.244.0.53
+    tg: 2026/12/15 05:24:47.525651 LOAD: target=4 active=4 tx_pps=4 ack_pps=4 completed=361 lost_pkts=0 rejected_sessions=0 | backends: ftnwp(ready,active=1,lost=0) j5zt7(ready,active=0,lost=0) qlfz8(ready,active=2,lost=0) rg4fq(ready,active=1,lost=0)
+    useful CPU util per pod: rg4fq=0.0% ftnwp=0.0% qlfz8=0.0% j5zt7=0.0% | avg=0.02% max=0.04%
+    max-vCPU C0 per pod: rg4fq=0.07% ftnwp=0.05% qlfz8=0.03% j5zt7=0.01% | max over all vCPUs=0.07%  => pmd_scaling_signal=0.00
+--- [05:25:05Z]
+pmd-app   Deployment/pmd-app   0/1   2     4     4     7m34s
+    pmd-app-64668dc87-ftnwp 1/1 Running 10.244.0.51
+    pmd-app-64668dc87-j5zt7 1/1 Running 10.244.0.56
+    pmd-app-64668dc87-qlfz8 1/1 Running 10.244.0.55
+    pmd-app-64668dc87-rg4fq 1/1 Running 10.244.0.53
+    tg: 2026/12/15 05:25:02.525606 LOAD: target=4 active=4 tx_pps=4 ack_pps=4 completed=362 lost_pkts=0 rejected_sessions=0 | backends: ftnwp(ready,active=0,lost=0) j5zt7(ready,active=1,lost=0) qlfz8(ready,active=2,lost=0) rg4fq(ready,active=1,lost=0)
+    useful CPU util per pod: rg4fq=0.0% ftnwp=0.0% qlfz8=0.0% j5zt7=0.0% | avg=0.02% max=0.04%
+    max-vCPU C0 per pod: rg4fq=0.05% ftnwp=0.03% qlfz8=0.05% j5zt7=0.02% | max over all vCPUs=0.05%  => pmd_scaling_signal=0.00
+--- [05:25:20Z]
+pmd-app   Deployment/pmd-app   0/1   2     4     4     7m49s
+    pmd-app-64668dc87-ftnwp 1/1 Running 10.244.0.51
+    pmd-app-64668dc87-j5zt7 1/1 Running 10.244.0.56
+    pmd-app-64668dc87-qlfz8 1/1 Running 10.244.0.55
+    pmd-app-64668dc87-rg4fq 1/1 Running 10.244.0.53
+    tg: 2026/12/15 05:25:17.525689 LOAD: target=4 active=4 tx_pps=4 ack_pps=4 completed=363 lost_pkts=0 rejected_sessions=0 | backends: ftnwp(ready,active=0,lost=0) j5zt7(ready,active=2,lost=0) qlfz8(ready,active=2,lost=0) rg4fq(ready,active=0,lost=0)
+    useful CPU util per pod: rg4fq=0.0% ftnwp=0.0% qlfz8=0.0% j5zt7=0.0% | avg=0.02% max=0.05%
+    max-vCPU C0 per pod: rg4fq=0.03% ftnwp=0.00% qlfz8=0.05% j5zt7=0.06% | max over all vCPUs=0.06%  => pmd_scaling_signal=0.00
+--- [05:25:36Z]
+pmd-app   Deployment/pmd-app   0/1   2     4     4     8m5s
+    pmd-app-64668dc87-ftnwp 1/1 Running 10.244.0.51
+    pmd-app-64668dc87-j5zt7 1/1 Running 10.244.0.56
+    pmd-app-64668dc87-qlfz8 1/1 Running 10.244.0.55
+    pmd-app-64668dc87-rg4fq 1/1 Running 10.244.0.53
+    tg: 2026/12/15 05:25:32.525362 LOAD: target=4 active=4 tx_pps=4 ack_pps=4 completed=364 lost_pkts=0 rejected_sessions=0 | backends: ftnwp(ready,active=0,lost=0) j5zt7(ready,active=3,lost=0) qlfz8(ready,active=1,lost=0) rg4fq(ready,active=0,lost=0)
+    useful CPU util per pod: rg4fq=0.0% ftnwp=0.0% qlfz8=0.0% j5zt7=0.0% | avg=0.02% max=0.05%
+    max-vCPU C0 per pod: rg4fq=0.01% ftnwp=0.00% qlfz8=0.05% j5zt7=0.09% | max over all vCPUs=0.09%  => pmd_scaling_signal=0.00
+--- [05:25:52Z]
+pmd-app   Deployment/pmd-app   0/1   2     4     4     8m21s
+    pmd-app-64668dc87-ftnwp 1/1 Running 10.244.0.51
+    pmd-app-64668dc87-j5zt7 1/1 Running 10.244.0.56
+    pmd-app-64668dc87-qlfz8 1/1 Running 10.244.0.55
+    pmd-app-64668dc87-rg4fq 1/1 Running 10.244.0.53
+    tg: 2026/12/15 05:25:47.524645 LOAD: target=4 active=4 tx_pps=3 ack_pps=3 completed=367 lost_pkts=0 rejected_sessions=0 | backends: ftnwp(ready,active=2,lost=0) j5zt7(ready,active=2,lost=0) qlfz8(ready,active=0,lost=0) rg4fq(ready,active=0,lost=0)
+    useful CPU util per pod: rg4fq=0.0% ftnwp=0.0% qlfz8=0.0% j5zt7=0.1% | avg=0.02% max=0.07%
+    max-vCPU C0 per pod: rg4fq=0.00% ftnwp=0.00% qlfz8=0.03% j5zt7=0.14% | max over all vCPUs=0.14%  => pmd_scaling_signal=0.00
+--- [05:26:07Z]
+pmd-app   Deployment/pmd-app   0/1   2     4     4     8m36s
+    pmd-app-64668dc87-ftnwp 1/1 Running 10.244.0.51
+    pmd-app-64668dc87-j5zt7 1/1 Running 10.244.0.56
+    pmd-app-64668dc87-qlfz8 1/1 Running 10.244.0.55
+    pmd-app-64668dc87-rg4fq 1/1 Running 10.244.0.53
+    tg: 2026/12/15 05:26:07.524986 LOAD: target=4 active=4 tx_pps=4 ack_pps=4 completed=368 lost_pkts=0 rejected_sessions=0 | backends: ftnwp(ready,active=2,lost=0) j5zt7(ready,active=1,lost=0) qlfz8(ready,active=0,lost=0) rg4fq(ready,active=1,lost=0)
+    useful CPU util per pod: rg4fq=0.0% ftnwp=0.0% qlfz8=0.0% j5zt7=0.1% | avg=0.02% max=0.06%
+    max-vCPU C0 per pod: rg4fq=0.01% ftnwp=0.06% qlfz8=0.00% j5zt7=0.12% | max over all vCPUs=0.12%  => pmd_scaling_signal=0.00
+--- [05:26:23Z]
+pmd-app   Deployment/pmd-app   0/1   2     4     4     8m52s
+    pmd-app-64668dc87-ftnwp 1/1 Running 10.244.0.51
+    pmd-app-64668dc87-j5zt7 1/1 Running 10.244.0.56
+    pmd-app-64668dc87-qlfz8 1/1 Running 10.244.0.55
+    pmd-app-64668dc87-rg4fq 1/1 Running 10.244.0.53
+    tg: 2026/12/15 05:26:22.525028 LOAD: target=4 active=4 tx_pps=4 ack_pps=4 completed=368 lost_pkts=0 rejected_sessions=0 | backends: ftnwp(ready,active=2,lost=0) j5zt7(ready,active=1,lost=0) qlfz8(ready,active=0,lost=0) rg4fq(ready,active=1,lost=0)
+    useful CPU util per pod: rg4fq=0.0% ftnwp=0.0% qlfz8=0.0% j5zt7=0.0% | avg=0.02% max=0.05%
+    max-vCPU C0 per pod: rg4fq=0.03% ftnwp=0.09% qlfz8=0.00% j5zt7=0.06% | max over all vCPUs=0.09%  => pmd_scaling_signal=0.00
+--- [05:26:38Z]
+pmd-app   Deployment/pmd-app   0/1   2     4     4     9m7s
+    pmd-app-64668dc87-ftnwp 1/1 Running 10.244.0.51
+    pmd-app-64668dc87-j5zt7 1/1 Running 10.244.0.56
+    pmd-app-64668dc87-qlfz8 1/1 Running 10.244.0.55
+    pmd-app-64668dc87-rg4fq 1/1 Running 10.244.0.53
+    tg: 2026/12/15 05:26:37.525086 LOAD: target=4 active=4 tx_pps=4 ack_pps=4 completed=370 lost_pkts=0 rejected_sessions=0 | backends: ftnwp(ready,active=1,lost=0) j5zt7(ready,active=0,lost=0) qlfz8(ready,active=1,lost=0) rg4fq(ready,active=2,lost=0)
+    useful CPU util per pod: rg4fq=0.0% ftnwp=0.0% qlfz8=0.0% j5zt7=0.0% | avg=0.02% max=0.04%
+    max-vCPU C0 per pod: rg4fq=0.05% ftnwp=0.08% qlfz8=0.00% j5zt7=0.04% | max over all vCPUs=0.08%  => pmd_scaling_signal=0.00
+--- [05:26:54Z]
+pmd-app   Deployment/pmd-app   0/1   2     4     4     9m23s
+    pmd-app-64668dc87-ftnwp 1/1 Running 10.244.0.51
+    pmd-app-64668dc87-j5zt7 1/1 Running 10.244.0.56
+    pmd-app-64668dc87-qlfz8 1/1 Running 10.244.0.55
+    pmd-app-64668dc87-rg4fq 1/1 Running 10.244.0.53
+    tg: 2026/12/15 05:26:52.525597 LOAD: target=4 active=4 tx_pps=4 ack_pps=4 completed=372 lost_pkts=0 rejected_sessions=0 | backends: ftnwp(ready,active=0,lost=0) j5zt7(ready,active=1,lost=0) qlfz8(ready,active=2,lost=0) rg4fq(ready,active=1,lost=0)
+    useful CPU util per pod: rg4fq=0.0% ftnwp=0.0% qlfz8=0.0% j5zt7=0.0% | avg=0.02% max=0.04%
+    max-vCPU C0 per pod: rg4fq=0.04% ftnwp=0.04% qlfz8=0.03% j5zt7=0.01% | max over all vCPUs=0.04%  => pmd_scaling_signal=0.00
+--- [05:27:10Z]
+pmd-app   Deployment/pmd-app   0/1   2     4     4     9m39s
+    pmd-app-64668dc87-ftnwp 1/1 Running 10.244.0.51
+    pmd-app-64668dc87-j5zt7 1/1 Running 10.244.0.56
+    pmd-app-64668dc87-qlfz8 1/1 Running 10.244.0.55
+    pmd-app-64668dc87-rg4fq 1/1 Running 10.244.0.53
+    tg: 2026/12/15 05:27:07.524660 LOAD: target=4 active=4 tx_pps=4 ack_pps=4 completed=373 lost_pkts=0 rejected_sessions=0 | backends: ftnwp(ready,active=0,lost=0) j5zt7(ready,active=2,lost=0) qlfz8(ready,active=1,lost=0) rg4fq(ready,active=1,lost=0)
+    useful CPU util per pod: rg4fq=0.0% ftnwp=0.0% qlfz8=0.0% j5zt7=0.0% | avg=0.02% max=0.03%
+    max-vCPU C0 per pod: rg4fq=0.05% ftnwp=0.01% qlfz8=0.07% j5zt7=0.04% | max over all vCPUs=0.07%  => pmd_scaling_signal=0.00
+--- [05:27:25Z]
+pmd-app   Deployment/pmd-app   0/1   2     4     4     9m54s
+    pmd-app-64668dc87-ftnwp 1/1 Running 10.244.0.51
+    pmd-app-64668dc87-j5zt7 1/1 Running 10.244.0.56
+    pmd-app-64668dc87-qlfz8 1/1 Running 10.244.0.55
+    pmd-app-64668dc87-rg4fq 1/1 Running 10.244.0.53
+    tg: 2026/12/15 05:27:22.525122 LOAD: target=4 active=4 tx_pps=4 ack_pps=4 completed=374 lost_pkts=0 rejected_sessions=0 | backends: ftnwp(ready,active=1,lost=0) j5zt7(ready,active=1,lost=0) qlfz8(ready,active=1,lost=0) rg4fq(ready,active=1,lost=0)
+    useful CPU util per pod: rg4fq=0.0% ftnwp=0.0% qlfz8=0.0% j5zt7=0.0% | avg=0.02% max=0.04%
+    max-vCPU C0 per pod: rg4fq=0.05% ftnwp=0.01% qlfz8=0.05% j5zt7=0.04% | max over all vCPUs=0.05%  => pmd_scaling_signal=0.00
+--- [05:27:41Z]
+pmd-app   Deployment/pmd-app   0/1   2     4     4     10m
+    pmd-app-64668dc87-ftnwp 1/1 Running 10.244.0.51
+    pmd-app-64668dc87-j5zt7 1/1 Running 10.244.0.56
+    pmd-app-64668dc87-qlfz8 1/1 Running 10.244.0.55
+    pmd-app-64668dc87-rg4fq 1/1 Running 10.244.0.53
+    tg: 2026/12/15 05:27:37.525042 LOAD: target=4 active=4 tx_pps=3 ack_pps=3 completed=376 lost_pkts=0 rejected_sessions=0 | backends: ftnwp(ready,active=2,lost=0) j5zt7(ready,active=2,lost=0) qlfz8(ready,active=0,lost=0) rg4fq(ready,active=0,lost=0)
+    useful CPU util per pod: rg4fq=0.0% ftnwp=0.0% qlfz8=0.0% j5zt7=0.0% | avg=0.02% max=0.03%
+    max-vCPU C0 per pod: rg4fq=0.02% ftnwp=0.04% qlfz8=0.04% j5zt7=0.04% | max over all vCPUs=0.04%  => pmd_scaling_signal=0.00
+--- [05:27:57Z]
+pmd-app   Deployment/pmd-app   0/1   2     4     4     10m
+    pmd-app-64668dc87-ftnwp 1/1 Running 10.244.0.51
+    pmd-app-64668dc87-j5zt7 1/1 Running 10.244.0.56
+    pmd-app-64668dc87-qlfz8 1/1 Running 10.244.0.55
+    pmd-app-64668dc87-rg4fq 1/1 Running 10.244.0.53
+    tg: 2026/12/15 05:27:52.525607 LOAD: target=4 active=4 tx_pps=3 ack_pps=3 completed=377 lost_pkts=0 rejected_sessions=0 | backends: ftnwp(ready,active=1,lost=0) j5zt7(ready,active=3,lost=0) qlfz8(ready,active=0,lost=0) rg4fq(ready,active=0,lost=0)
+    useful CPU util per pod: rg4fq=0.0% ftnwp=0.0% qlfz8=0.0% j5zt7=0.0% | avg=0.02% max=0.04%
+    max-vCPU C0 per pod: rg4fq=0.00% ftnwp=0.05% qlfz8=0.02% j5zt7=0.05% | max over all vCPUs=0.05%  => pmd_scaling_signal=0.00
+--- [05:28:12Z]
+pmd-app   Deployment/pmd-app   0/1   2     4     4     10m
+    pmd-app-64668dc87-ftnwp 1/1 Running 10.244.0.51
+    pmd-app-64668dc87-j5zt7 1/1 Running 10.244.0.56
+    pmd-app-64668dc87-qlfz8 1/1 Running 10.244.0.55
+    pmd-app-64668dc87-rg4fq 1/1 Running 10.244.0.53
+    tg: 2026/12/15 05:28:12.525144 LOAD: target=4 active=4 tx_pps=4 ack_pps=4 completed=378 lost_pkts=0 rejected_sessions=0 | backends: ftnwp(ready,active=1,lost=0) j5zt7(ready,active=2,lost=0) qlfz8(ready,active=1,lost=0) rg4fq(ready,active=0,lost=0)
+    useful CPU util per pod: rg4fq=0.0% ftnwp=0.0% qlfz8=0.0% j5zt7=0.1% | avg=0.02% max=0.05%
+    max-vCPU C0 per pod: rg4fq=0.00% ftnwp=0.05% qlfz8=0.01% j5zt7=0.07% | max over all vCPUs=0.07%  => pmd_scaling_signal=0.00
+--- [05:28:28Z]
+pmd-app   Deployment/pmd-app   0/1   2     4     4     10m
+    pmd-app-64668dc87-ftnwp 1/1 Running 10.244.0.51
+    pmd-app-64668dc87-j5zt7 1/1 Running 10.244.0.56
+    pmd-app-64668dc87-qlfz8 1/1 Running 10.244.0.55
+    pmd-app-64668dc87-rg4fq 1/1 Running 10.244.0.53
+    tg: 2026/12/15 05:28:27.525793 LOAD: target=4 active=4 tx_pps=4 ack_pps=4 completed=379 lost_pkts=0 rejected_sessions=0 | backends: ftnwp(ready,active=0,lost=0) j5zt7(ready,active=2,lost=0) qlfz8(ready,active=2,lost=0) rg4fq(ready,active=0,lost=0)
+    useful CPU util per pod: rg4fq=0.0% ftnwp=0.0% qlfz8=0.0% j5zt7=0.0% | avg=0.02% max=0.05%
+    max-vCPU C0 per pod: rg4fq=0.00% ftnwp=0.04% qlfz8=0.04% j5zt7=0.09% | max over all vCPUs=0.09%  => pmd_scaling_signal=0.00
+--- [05:28:43Z]
+pmd-app   Deployment/pmd-app   0/1   2     4     4     11m
+    pmd-app-64668dc87-j5zt7 1/1 Running 10.244.0.56
+    pmd-app-64668dc87-qlfz8 1/1 Running 10.244.0.55
+    pmd-app-64668dc87-rg4fq 1/1 Running 10.244.0.53
+    tg: 2026/12/15 05:28:42.526128 LOAD: target=4 active=4 tx_pps=4 ack_pps=4 completed=381 lost_pkts=0 rejected_sessions=0 | backends: j5zt7(ready,active=1,lost=0) qlfz8(ready,active=1,lost=0) rg4fq(ready,active=2,lost=0)
+    useful CPU util per pod: rg4fq=0.0% qlfz8=0.0% j5zt7=0.0% | avg=0.03% max=0.04%
+    max-vCPU C0 per pod: rg4fq=0.03% qlfz8=0.07% j5zt7=0.07% | max over all vCPUs=0.07%  => pmd_scaling_signal=0.00
+[05:28:44Z] first scale-in decision 297s after C0 fell below 1%
+--- [05:28:59Z]
+pmd-app   Deployment/pmd-app   0/1   2     4     3     11m
+    pmd-app-64668dc87-j5zt7 1/1 Running 10.244.0.56
+    pmd-app-64668dc87-qlfz8 1/1 Running 10.244.0.55
+    pmd-app-64668dc87-rg4fq 1/1 Running 10.244.0.53
+    tg: 2026/12/15 05:28:57.525609 LOAD: target=4 active=4 tx_pps=4 ack_pps=4 completed=382 lost_pkts=0 rejected_sessions=0 | backends: j5zt7(ready,active=0,lost=0) qlfz8(ready,active=1,lost=0) rg4fq(ready,active=3,lost=0)
+    useful CPU util per pod: rg4fq=0.0% qlfz8=0.0% j5zt7=0.0% | avg=0.03% max=0.05%
+    max-vCPU C0 per pod: rg4fq=0.09% qlfz8=0.05% j5zt7=0.03% | max over all vCPUs=0.09%  => pmd_scaling_signal=0.00
+--- [05:29:15Z]
+pmd-app   Deployment/pmd-app   0/1   2     4     3     11m
+    pmd-app-64668dc87-qlfz8 1/1 Running 10.244.0.55
+    pmd-app-64668dc87-rg4fq 1/1 Running 10.244.0.53
+    tg: 2026/12/15 05:29:12.525099 LOAD: target=4 active=4 tx_pps=3 ack_pps=3 completed=383 lost_pkts=0 rejected_sessions=0 | backends: qlfz8(ready,active=0,lost=0) rg4fq(ready,active=4,lost=0)
+    useful CPU util per pod: rg4fq=0.1% qlfz8=0.0% | avg=0.04% max=0.07%
+    max-vCPU C0 per pod: rg4fq=0.09% qlfz8=0.04% | max over all vCPUs=0.09%  => pmd_scaling_signal=0.00
+--- [05:29:30Z]
+pmd-app   Deployment/pmd-app   0/1   2     4     2     11m
+    pmd-app-64668dc87-qlfz8 1/1 Running 10.244.0.55
+    pmd-app-64668dc87-rg4fq 1/1 Running 10.244.0.53
+    tg: 2026/12/15 05:29:27.525335 LOAD: target=4 active=4 tx_pps=4 ack_pps=4 completed=384 lost_pkts=0 rejected_sessions=0 | backends: qlfz8(ready,active=0,lost=0) rg4fq(ready,active=4,lost=0)
+    useful CPU util per pod: rg4fq=0.1% qlfz8=0.0% | avg=0.04% max=0.08%
+    max-vCPU C0 per pod: rg4fq=0.09% qlfz8=0.02% | max over all vCPUs=0.09%  => pmd_scaling_signal=0.00
+[05:29:31Z] scale-in finished 344s after C0 fell below 1%
+
+==================== EVIDENCE  [05:29:41Z] ====================
+HPA scaling events (pmd-app):
+  TIME	REASON	MESSAGE
+  2026-12-15T05:18:01Z	FailedGetExternalMetric	unable to get external metric hpa-poc/pmd_scaling_signal/&LabelSelector{MatchLabels:map[string]string{app: pmd-app,},MatchExpressions:[]LabelSelectorRequirement{},}: unable to fetch metrics from external metrics API: the server could not find the metric pmd_scaling_signal for 
+  2026-12-15T05:18:01Z	FailedComputeMetricsReplicas	invalid metrics (1 invalid out of 1), first error is: failed to get pmd_scaling_signal external metric value: failed to get external metric pmd_scaling_signal: unable to get external metric hpa-poc/pmd_scaling_signal/&LabelSelector{MatchLabels:map[string]string{app: pmd-app,},MatchExpressions:[]LabelSelectorRequirement{},}: unable to fetch metrics from external metrics API: the server could not find the metric pmd_scaling_signal for 
+  2026-12-15T05:19:31Z	SuccessfulRescale	New size: 3; reason: external metric pmd_scaling_signal(&LabelSelector{MatchLabels:map[string]string{app: pmd-app,},MatchExpressions:[]LabelSelectorRequirement{},}) above target
+  2026-12-15T05:20:01Z	SuccessfulRescale	New size: 4; reason: external metric pmd_scaling_signal(&LabelSelector{MatchLabels:map[string]string{app: pmd-app,},MatchExpressions:[]LabelSelectorRequirement{},}) above target
+  2026-12-15T05:28:32Z	SuccessfulRescale	New size: 3; reason: All metrics below target
+  2026-12-15T05:29:02Z	SuccessfulRescale	New size: 2; reason: All metrics below target
+
+trafficgen final stats:
+{"sent":860238,"acked":860238,"lost":0,"completed":386,"rejected_sessions":0}
+  backend pmd-app-64668dc87-ftnwp: sessions=225 sent=532797 acked=532797 lost=0 rejected=0 gone=true
+  backend pmd-app-64668dc87-j5zt7: sessions=54 sent=108048 acked=108048 lost=0 rejected=0 gone=true
+  backend pmd-app-64668dc87-qlfz8: sessions=55 sent=112515 acked=112515 lost=0 rejected=0 gone=false
+  backend pmd-app-64668dc87-rg4fq: sessions=56 sent=106783 acked=106783 lost=0 rejected=0 gone=false
+
+Drain sequences of scaled-in pods (from pod logs):
+  --- pmd-app-64668dc87-ftnwp
+    2026/12/15 05:28:32.409736 DRAIN: entering drain mode (reason=control-api): /readyz -> 503, upstream stops steering NEW sessions; 0 in-flight sessions continue to be served
+    2026/12/15 05:28:32.409755 DRAIN: complete after 0s: all in-flight sessions finished (active_sessions=0); safe to release VF
+    2026/12/15 05:28:32.420576 SIGNAL terminated received (active_sessions=0 draining=true)
+    2026/12/15 05:28:32.421076 EXIT: active_sessions=0 sessions_created=225 closed_fin=225 closed_idle=0 closed_forced=0 rx=533022 tx=533022 seq_gaps=0 rejected_new=0
+  --- pmd-app-64668dc87-j5zt7
+    2026/12/15 05:29:02.380422 DRAIN: entering drain mode (reason=control-api): /readyz -> 503, upstream stops steering NEW sessions; 0 in-flight sessions continue to be served
+    2026/12/15 05:29:02.380449 DRAIN: complete after 0s: all in-flight sessions finished (active_sessions=0); safe to release VF
+    2026/12/15 05:29:02.394240 SIGNAL terminated received (active_sessions=0 draining=true)
+    2026/12/15 05:29:02.394836 EXIT: active_sessions=0 sessions_created=54 closed_fin=54 closed_idle=0 closed_forced=0 rx=108102 tx=108102 seq_gaps=0 rejected_new=0
+
+Steering layer view (trafficgen):
+  2026/12/15 05:28:33.180982 STEER: backend pod=pmd-app-64668dc87-ftnwp REMOVED from EndpointSlice. lifetime totals: sessions=225 sent=532797 acked=532797 lost=0 rejected_sessions=0 active_now=0
+  2026/12/15 05:29:03.248950 STEER: backend pod=pmd-app-64668dc87-j5zt7 REMOVED from EndpointSlice. lifetime totals: sessions=54 sent=108048 acked=108048 lost=0 rejected_sessions=0 active_now=0
+
+Prometheus: RX queue overflow drops per pod (still-running pods):
+  pmd-app-64668dc87-rg4fq 0
+  pmd-app-irq-6d6bc444df-856bv 0
+  pmd-app-64668dc87-qlfz8 0
+Prometheus: packets lost as seen by the generator (whole run):
+  trafficgen-8479d46967-xsvnw 0
+
+t_part1_start=1797311697
+part1_replicas_at_idle=4
+t_part1_end=1797311851
+t_part2_start=1797311851
+scale_out_threshold=60
+scale_in_threshold=1
+part2_idle_replicas=2
+irq_cpu_hpa_replicas_at_idle=1
+irq_cpu_hpa_utilisation_at_idle=0
+t_hot_spot=1797311931
+t_first_scale_out=1797311974
+hot_spot_avg_util=36.94
+hot_spot_max_util=73.87
+t_spread=1797312027
+spread_replicas_before=4
+spread_replicas_after=4
+t_load_drop=1797312150
+t_c0_below=1797312226
+t_first_scale_in=1797312524
+t_end=1797312581
+part2_max_replicas=4
+part2_final_replicas=2
+part2_pods_drained=2
+part2_lost_packets=0
+part2_rejected_sessions=0
+part2_forced_session_closes=0
+check_idle_floor=1 check_hot_spot_max_not_avg=1 check_spread_hold=1 check_irq_cpu_hpa_idle=1
+[05:29:41Z] PART 2 RESULT: PASS - idle held at 2; one hot pod (avg 36.94% / max 73.87%) scaled 2 -> 4; spread held; C0 < 1% on all vCPUs scaled in to 2; 2 pods drained; 0 packets lost, 0 sessions rejected/forced
+/agent/repos/5GCore-UPF/poc/hpa-dpdk/evidence/run-20261215T051338Z/hpa-dpdk-demo.png
+[05:29:43Z] chart: /agent/repos/5GCore-UPF/poc/hpa-dpdk/evidence/run-20261215T051338Z/hpa-dpdk-demo.png
+[05:29:43Z] logs: /agent/repos/5GCore-UPF/poc/hpa-dpdk/evidence/run-20261215T051338Z

@@ -84,6 +84,17 @@ for pair in "poc:$ROOT/monitoring/prometheus-values.yaml:$ROOT/tests/pmd-scaling
   docker run --rm -v "$SCHEMAS/rules-$name:/w" -w /w --entrypoint promtool "$PROM_IMAGE" test rules test.yaml | sed "s|^|  [$name] |"
 done
 
+echo "== demo.sh render: default and existing-cluster (registry + real VF resource) manifests"
+"$ROOT/demo.sh" render > "$SCHEMAS/render-kind.yaml"
+REGISTRY=registry.example.com:5000/hpa-poc IMAGE_TAG=v1 VF_RESOURCE=openshift.io/mlx_vf_n4_dpdk "$ROOT/demo.sh" render > "$SCHEMAS/render-existing.yaml"
+if grep -qE 'poc/(hpa-dpdk-app|testpmd):dev|poc\.dpdk\.io/vf: ' "$SCHEMAS/render-existing.yaml"; then echo "  render left kind defaults in the existing-cluster manifests"; exit 1; fi
+grep -q 'image: registry.example.com:5000/hpa-poc/hpa-dpdk-app:v1' "$SCHEMAS/render-existing.yaml"
+grep -q 'openshift.io/mlx_vf_n4_dpdk: "1"' "$SCHEMAS/render-existing.yaml"
+grep -q 'imagePullPolicy: Always' "$SCHEMAS/render-existing.yaml"
+for r in kind existing; do
+  kubeconform -strict -summary -kubernetes-version "$K8S_VERSION" "$SCHEMAS/render-$r.yaml" | sed "s|^|  [render $r] |"
+done
+
 echo "== shell / python syntax"
 for f in "$ROOT"/demo.sh "$ROOT"/validate.sh "$ROOT"/images/testpmd/run-testpmd.sh "$REPO"/core-upg-vpp/scripts/k8s-lifecycle/*.sh "$REPO"/core-upg-vpp/scripts/k8s-lifecycle/drain.d/*.sh; do
   bash -n "$f"

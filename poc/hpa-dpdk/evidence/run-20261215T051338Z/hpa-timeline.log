@@ -1,0 +1,140 @@
+time | replicas(current/desired) | signal | per-pod util% (avg vCPU C0) | per-pod max-vCPU C0% | pods
+05:17:32Z | /0 |  |  |  | ftnwp:0/1:ContainerCreating rg4fq:0/1:ContainerCreating 
+05:17:37Z | /0 |  |  |  | ftnwp:0/1:Running rg4fq:0/1:Running 
+05:17:42Z | /0 |  |  |  | ftnwp:1/1:Running rg4fq:1/1:Running 
+05:17:48Z | 2/0 |  |  |  | ftnwp:1/1:Running rg4fq:1/1:Running 
+05:17:53Z | 2/0 |  | rg4fq=0.0 ftnwp=0.0  | rg4fq=0.00 ftnwp=0.00  | ftnwp:1/1:Running rg4fq:1/1:Running 
+05:17:58Z | 2/0 |  | rg4fq=0.0 ftnwp=0.0  | rg4fq=0.00 ftnwp=0.00  | ftnwp:1/1:Running rg4fq:1/1:Running 
+05:18:03Z | 2/0 |  | rg4fq=0.0 ftnwp=0.0  | rg4fq=0.00 ftnwp=0.00  | ftnwp:1/1:Running rg4fq:1/1:Running 
+05:18:09Z | 2/0 |  | rg4fq=0.0 ftnwp=0.0  | rg4fq=0.00 ftnwp=0.00  | ftnwp:1/1:Running rg4fq:1/1:Running 
+05:18:14Z | 2/0 |  | rg4fq=0.0 ftnwp=0.0  | rg4fq=0.00 ftnwp=0.00  | ftnwp:1/1:Running rg4fq:1/1:Running 
+05:18:19Z | 2/2 | 0 | rg4fq=0.0 ftnwp=0.0  | rg4fq=0.00 ftnwp=0.00  | ftnwp:1/1:Running rg4fq:1/1:Running 
+05:18:24Z | 2/2 | 0 | rg4fq=0.0 ftnwp=0.0  | rg4fq=0.00 ftnwp=0.00  | ftnwp:1/1:Running rg4fq:1/1:Running 
+05:18:29Z | 2/2 | 0 | rg4fq=0.0 ftnwp=0.0  | rg4fq=0.00 ftnwp=0.00  | ftnwp:1/1:Running rg4fq:1/1:Running 
+05:18:35Z | 2/2 | 0 | rg4fq=0.0 ftnwp=0.0  | rg4fq=0.00 ftnwp=0.00  | ftnwp:1/1:Running rg4fq:1/1:Running 
+05:18:40Z | 2/2 | 0 | rg4fq=0.0 ftnwp=0.0  | rg4fq=0.00 ftnwp=0.00  | ftnwp:1/1:Running rg4fq:1/1:Running 
+05:18:45Z | 2/2 | 0 | rg4fq=0.0 ftnwp=0.0  | rg4fq=0.00 ftnwp=0.00  | ftnwp:1/1:Running rg4fq:1/1:Running 
+05:18:50Z | 2/2 | 0 | rg4fq=0.0 ftnwp=0.0  | rg4fq=0.00 ftnwp=0.00  | ftnwp:1/1:Running rg4fq:1/1:Running 
+05:18:56Z | 2/2 | 0 | rg4fq=0.0 ftnwp=0.0  | rg4fq=0.00 ftnwp=0.00  | ftnwp:1/1:Running rg4fq:1/1:Running 
+05:19:01Z | 2/2 | 0 | rg4fq=0.0 ftnwp=11.9  | rg4fq=0.00 ftnwp=12.29  | ftnwp:1/1:Running rg4fq:1/1:Running 
+05:19:06Z | 2/2 | 1 | rg4fq=0.0 ftnwp=25.9  | rg4fq=0.00 ftnwp=26.51  | ftnwp:1/1:Running rg4fq:1/1:Running 
+05:19:11Z | 2/2 | 1 | rg4fq=0.0 ftnwp=39.8  | rg4fq=0.00 ftnwp=40.84  | ftnwp:1/1:Running rg4fq:1/1:Running 
+05:19:17Z | 2/2 | 1 | rg4fq=0.0 ftnwp=53.8  | rg4fq=0.00 ftnwp=55.35  | ftnwp:1/1:Running rg4fq:1/1:Running 
+05:19:22Z | 2/2 | 1 | rg4fq=0.0 ftnwp=67.5  | rg4fq=0.00 ftnwp=69.23  | ftnwp:1/1:Running rg4fq:1/1:Running 
+05:19:27Z | 2/2 | 1 | rg4fq=0.0 ftnwp=74.3  | rg4fq=0.00 ftnwp=75.60  | ftnwp:1/1:Running rg4fq:1/1:Running 
+05:19:32Z | 2/3 | 1235m | rg4fq=0.0 ftnwp=74.1  | rg4fq=0.00 ftnwp=75.14  | ftnwp:1/1:Running qlfz8:0/1:ContainerCreating rg4fq:1/1:Running 
+05:19:37Z | 2/3 | 1235m | rg4fq=0.0 ftnwp=73.9  | rg4fq=0.00 ftnwp=78.39  | ftnwp:1/1:Running qlfz8:0/1:Running rg4fq:1/1:Running 
+05:19:43Z | 2/3 | 1235m | rg4fq=0.0 ftnwp=73.6  | rg4fq=0.00 ftnwp=82.36  | ftnwp:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:19:48Z | 3/3 | 1226m | rg4fq=0.0 ftnwp=73.6  | rg4fq=0.00 ftnwp=85.10  | ftnwp:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:19:53Z | 3/3 | 1226m | rg4fq=0.0 ftnwp=73.6 qlfz8=0.0  | rg4fq=0.00 ftnwp=86.14 qlfz8=0.00  | ftnwp:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:19:58Z | 3/3 | 1226m | rg4fq=0.0 ftnwp=73.8 qlfz8=0.0  | rg4fq=0.00 ftnwp=84.86 qlfz8=0.00  | ftnwp:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:20:04Z | 3/4 | 1232m | rg4fq=0.0 ftnwp=74.0 qlfz8=0.0  | rg4fq=0.00 ftnwp=77.35 qlfz8=0.00  | ftnwp:1/1:Running j5zt7:0/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:20:09Z | 3/4 | 1232m | rg4fq=0.0 ftnwp=74.0 qlfz8=0.0  | rg4fq=0.00 ftnwp=74.34 qlfz8=0.00  | ftnwp:1/1:Running j5zt7:0/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:20:14Z | 3/4 | 1232m | rg4fq=0.0 ftnwp=74.1 qlfz8=0.0  | rg4fq=0.00 ftnwp=76.87 qlfz8=0.00  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:20:19Z | 4/4 | 1235m | rg4fq=0.0 ftnwp=74.1 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.00 ftnwp=78.31 qlfz8=0.00 j5zt7=0.00  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:20:25Z | 4/4 | 1235m | rg4fq=0.0 ftnwp=74.1 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.00 ftnwp=79.39 qlfz8=0.00 j5zt7=0.00  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:20:30Z | 4/4 | 1235m | rg4fq=0.0 ftnwp=74.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.00 ftnwp=79.81 qlfz8=0.00 j5zt7=0.00  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:20:35Z | 4/4 | 1234m | rg4fq=0.1 ftnwp=73.3 qlfz8=0.1 j5zt7=0.3  | rg4fq=0.12 ftnwp=76.37 qlfz8=0.30 j5zt7=0.33  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:20:41Z | 4/4 | 1234m | rg4fq=0.5 ftnwp=71.6 qlfz8=0.7 j5zt7=0.8  | rg4fq=0.95 ftnwp=71.97 qlfz8=1.31 j5zt7=0.89  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:20:46Z | 4/4 | 1234m | rg4fq=1.3 ftnwp=68.2 qlfz8=1.8 j5zt7=1.8  | rg4fq=2.31 ftnwp=69.15 qlfz8=2.90 j5zt7=2.52  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:20:51Z | 4/4 | 1150m | rg4fq=2.6 ftnwp=63.4 qlfz8=3.4 j5zt7=3.3  | rg4fq=3.72 ftnwp=66.16 qlfz8=4.93 j5zt7=4.94  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:20:56Z | 4/4 | 1150m | rg4fq=4.5 ftnwp=57.2 qlfz8=5.5 j5zt7=5.2  | rg4fq=5.13 ftnwp=61.90 qlfz8=6.93 j5zt7=8.25  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:21:02Z | 4/4 | 1150m | rg4fq=6.4 ftnwp=50.7 qlfz8=8.0 j5zt7=7.5  | rg4fq=6.43 ftnwp=54.71 qlfz8=8.66 j5zt7=12.47  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:21:07Z | 4/4 | 1 | rg4fq=8.6 ftnwp=44.1 qlfz8=10.6 j5zt7=9.6  | rg4fq=9.53 ftnwp=48.80 qlfz8=11.49 j5zt7=16.59  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:21:12Z | 4/4 | 1 | rg4fq=10.5 ftnwp=38.6 qlfz8=12.9 j5zt7=11.4  | rg4fq=12.94 ftnwp=45.10 qlfz8=15.83 j5zt7=19.36  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:21:17Z | 4/4 | 1 | rg4fq=12.4 ftnwp=34.4 qlfz8=14.3 j5zt7=12.8  | rg4fq=16.68 ftnwp=42.96 qlfz8=19.49 j5zt7=21.25  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:21:23Z | 4/4 | 1 | rg4fq=13.9 ftnwp=31.5 qlfz8=15.0 j5zt7=13.6  | rg4fq=19.23 ftnwp=41.84 qlfz8=22.37 j5zt7=21.19  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:21:28Z | 4/4 | 1 | rg4fq=15.5 ftnwp=28.4 qlfz8=15.8 j5zt7=14.2  | rg4fq=21.52 ftnwp=39.29 qlfz8=25.29 j5zt7=20.32  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:21:33Z | 4/4 | 1 | rg4fq=16.9 ftnwp=26.1 qlfz8=16.3 j5zt7=15.1  | rg4fq=24.10 ftnwp=35.53 qlfz8=27.37 j5zt7=19.47  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:21:38Z | 4/4 | 1 | rg4fq=18.0 ftnwp=24.0 qlfz8=16.0 j5zt7=16.1  | rg4fq=26.13 ftnwp=31.79 qlfz8=27.54 j5zt7=19.30  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:21:44Z | 4/4 | 1 | rg4fq=19.1 ftnwp=21.5 qlfz8=16.2 j5zt7=17.6  | rg4fq=26.69 ftnwp=24.47 qlfz8=25.64 j5zt7=18.89  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:21:49Z | 4/4 | 1 | rg4fq=19.1 ftnwp=21.6 qlfz8=16.0 j5zt7=17.8  | rg4fq=26.83 ftnwp=22.44 qlfz8=22.48 j5zt7=18.70  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:21:54Z | 4/4 | 1 | rg4fq=19.0 ftnwp=21.9 qlfz8=15.5 j5zt7=17.9  | rg4fq=25.93 ftnwp=22.02 qlfz8=19.05 j5zt7=18.53  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:21:59Z | 4/4 | 1 | rg4fq=18.8 ftnwp=21.9 qlfz8=15.5 j5zt7=17.9  | rg4fq=24.57 ftnwp=22.55 qlfz8=16.26 j5zt7=18.76  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:22:05Z | 4/4 | 1 | rg4fq=18.5 ftnwp=21.4 qlfz8=16.0 j5zt7=18.1  | rg4fq=22.94 ftnwp=22.98 qlfz8=17.22 j5zt7=19.21  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:22:10Z | 4/4 | 1 | rg4fq=17.9 ftnwp=20.6 qlfz8=16.8 j5zt7=18.5  | rg4fq=20.56 ftnwp=22.72 qlfz8=18.33 j5zt7=21.07  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:22:15Z | 4/4 | 1 | rg4fq=17.8 ftnwp=19.9 qlfz8=17.7 j5zt7=18.8  | rg4fq=18.42 ftnwp=22.68 qlfz8=18.88 j5zt7=22.37  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:22:21Z | 4/4 | 1 | rg4fq=17.5 ftnwp=19.4 qlfz8=18.3 j5zt7=18.9  | rg4fq=17.98 ftnwp=22.71 qlfz8=18.71 j5zt7=23.39  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:22:26Z | 4/4 | 1 | rg4fq=17.2 ftnwp=19.2 qlfz8=18.8 j5zt7=18.8  | rg4fq=18.76 ftnwp=22.93 qlfz8=19.29 j5zt7=23.44  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:22:31Z | 4/4 | 1 | rg4fq=17.5 ftnwp=19.1 qlfz8=18.9 j5zt7=18.8  | rg4fq=19.73 ftnwp=21.26 qlfz8=19.90 j5zt7=23.48  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:22:36Z | 4/4 | 1 | rg4fq=17.8 ftnwp=19.0 qlfz8=18.9 j5zt7=18.5  | rg4fq=19.99 ftnwp=19.52 qlfz8=19.92 j5zt7=21.82  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:22:42Z | 4/4 | 1 | rg4fq=17.6 ftnwp=18.9 qlfz8=18.8 j5zt7=17.8  | rg4fq=19.55 ftnwp=20.15 qlfz8=19.73 j5zt7=19.65  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:22:47Z | 4/4 | 1 | rg4fq=17.1 ftnwp=17.9 qlfz8=18.5 j5zt7=17.1  | rg4fq=19.22 ftnwp=21.17 qlfz8=18.90 j5zt7=17.66  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:22:52Z | 4/4 | 1 | rg4fq=16.3 ftnwp=16.6 qlfz8=18.1 j5zt7=16.2  | rg4fq=17.58 ftnwp=20.83 qlfz8=18.14 j5zt7=16.52  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:22:57Z | 4/4 | 1 | rg4fq=15.0 ftnwp=14.8 qlfz8=17.4 j5zt7=14.6  | rg4fq=15.15 ftnwp=18.30 qlfz8=17.52 j5zt7=15.30  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:23:03Z | 4/4 | 1 | rg4fq=13.5 ftnwp=12.6 qlfz8=15.7 j5zt7=12.7  | rg4fq=14.37 ftnwp=15.54 qlfz8=16.53 j5zt7=13.37  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:23:08Z | 4/4 | 1 | rg4fq=11.4 ftnwp=10.3 qlfz8=13.7 j5zt7=11.0  | rg4fq=13.11 ftnwp=13.35 qlfz8=15.44 j5zt7=11.18  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:23:13Z | 4/4 | 1 | rg4fq=8.8 ftnwp=7.7 qlfz8=11.8 j5zt7=9.1  | rg4fq=11.06 ftnwp=10.43 qlfz8=14.18 j5zt7=9.67  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:23:18Z | 4/4 | 1 | rg4fq=6.4 ftnwp=5.4 qlfz8=9.6 j5zt7=7.1  | rg4fq=8.58 ftnwp=7.76 qlfz8=12.23 j5zt7=8.10  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:23:24Z | 4/4 | 1 | rg4fq=2.1 ftnwp=2.0 qlfz8=5.6 j5zt7=3.6  | rg4fq=3.31 ftnwp=3.42 qlfz8=7.66 j5zt7=3.79  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:23:29Z | 4/4 | 1 | rg4fq=0.9 ftnwp=0.7 qlfz8=3.8 j5zt7=2.2  | rg4fq=1.53 ftnwp=1.40 qlfz8=5.06 j5zt7=2.36  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:23:34Z | 4/4 | 1 | rg4fq=0.3 ftnwp=0.1 qlfz8=2.3 j5zt7=1.2  | rg4fq=0.56 ftnwp=0.28 qlfz8=3.03 j5zt7=1.35  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:23:39Z | 4/4 | 1 | rg4fq=0.0 ftnwp=0.0 qlfz8=1.2 j5zt7=0.5  | rg4fq=0.05 ftnwp=0.00 qlfz8=1.85 j5zt7=0.82  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:23:45Z | 4/4 | 1 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.5 j5zt7=0.2  | rg4fq=0.00 ftnwp=0.00 qlfz8=0.90 j5zt7=0.32  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:23:50Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.2 j5zt7=0.0  | rg4fq=0.00 ftnwp=0.00 qlfz8=0.38 j5zt7=0.05  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:23:55Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.1  | rg4fq=0.00 ftnwp=0.00 qlfz8=0.07 j5zt7=0.07  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:24:01Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.1  | rg4fq=0.00 ftnwp=0.01 qlfz8=0.05 j5zt7=0.08  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:24:06Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.1  | rg4fq=0.00 ftnwp=0.02 qlfz8=0.04 j5zt7=0.08  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:24:11Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.1  | rg4fq=0.00 ftnwp=0.03 qlfz8=0.02 j5zt7=0.08  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:24:16Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.1  | rg4fq=0.00 ftnwp=0.04 qlfz8=0.01 j5zt7=0.07  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:24:22Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.1  | rg4fq=0.01 ftnwp=0.04 qlfz8=0.00 j5zt7=0.06  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:24:27Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.02 ftnwp=0.04 qlfz8=0.00 j5zt7=0.05  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:24:32Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.04 ftnwp=0.05 qlfz8=0.00 j5zt7=0.04  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:24:37Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.06 ftnwp=0.05 qlfz8=0.00 j5zt7=0.04  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:24:43Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.08 ftnwp=0.05 qlfz8=0.01 j5zt7=0.03  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:24:48Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.08 ftnwp=0.05 qlfz8=0.02 j5zt7=0.02  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:24:53Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.07 ftnwp=0.05 qlfz8=0.03 j5zt7=0.01  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:24:58Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.07 ftnwp=0.04 qlfz8=0.04 j5zt7=0.00  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:25:04Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.05 ftnwp=0.03 qlfz8=0.05 j5zt7=0.02  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:25:09Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.05 ftnwp=0.02 qlfz8=0.05 j5zt7=0.03  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:25:14Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.04 ftnwp=0.01 qlfz8=0.05 j5zt7=0.04  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:25:19Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.03 ftnwp=0.00 qlfz8=0.05 j5zt7=0.06  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:25:25Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.02 ftnwp=0.00 qlfz8=0.05 j5zt7=0.07  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:25:30Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.01 ftnwp=0.00 qlfz8=0.05 j5zt7=0.08  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:25:35Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.01 ftnwp=0.00 qlfz8=0.05 j5zt7=0.09  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:25:41Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.1  | rg4fq=0.00 ftnwp=0.00 qlfz8=0.05 j5zt7=0.11  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:25:46Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.1  | rg4fq=0.00 ftnwp=0.00 qlfz8=0.04 j5zt7=0.13  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:25:51Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.1  | rg4fq=0.00 ftnwp=0.00 qlfz8=0.03 j5zt7=0.14  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:25:56Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.1  | rg4fq=0.00 ftnwp=0.02 qlfz8=0.02 j5zt7=0.14  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:26:02Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.1  | rg4fq=0.00 ftnwp=0.04 qlfz8=0.01 j5zt7=0.13  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:26:07Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.1  | rg4fq=0.01 ftnwp=0.06 qlfz8=0.00 j5zt7=0.12  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:26:12Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.01 ftnwp=0.07 qlfz8=0.00 j5zt7=0.09  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:26:17Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.02 ftnwp=0.09 qlfz8=0.00 j5zt7=0.07  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:26:23Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.03 ftnwp=0.09 qlfz8=0.00 j5zt7=0.06  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:26:28Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.04 ftnwp=0.09 qlfz8=0.00 j5zt7=0.05  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:26:33Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.05 ftnwp=0.09 qlfz8=0.00 j5zt7=0.05  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:26:38Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.05 ftnwp=0.09 qlfz8=0.00 j5zt7=0.05  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:26:44Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.05 ftnwp=0.07 qlfz8=0.01 j5zt7=0.03  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:26:49Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.04 ftnwp=0.06 qlfz8=0.02 j5zt7=0.02  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:26:54Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.04 ftnwp=0.04 qlfz8=0.03 j5zt7=0.01  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:27:00Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.05 ftnwp=0.03 qlfz8=0.05 j5zt7=0.02  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:27:05Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.05 ftnwp=0.02 qlfz8=0.07 j5zt7=0.03  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:27:10Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.05 ftnwp=0.01 qlfz8=0.07 j5zt7=0.04  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:27:15Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.05 ftnwp=0.00 qlfz8=0.07 j5zt7=0.04  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:27:21Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.05 ftnwp=0.00 qlfz8=0.06 j5zt7=0.04  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:27:26Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.05 ftnwp=0.01 qlfz8=0.05 j5zt7=0.04  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:27:31Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.04 ftnwp=0.02 qlfz8=0.05 j5zt7=0.04  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:27:36Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.03 ftnwp=0.03 qlfz8=0.04 j5zt7=0.04  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:27:42Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.02 ftnwp=0.04 qlfz8=0.04 j5zt7=0.04  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:27:47Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.01 ftnwp=0.05 qlfz8=0.04 j5zt7=0.04  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:27:52Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.01 ftnwp=0.05 qlfz8=0.03 j5zt7=0.05  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:27:57Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.00 ftnwp=0.05 qlfz8=0.02 j5zt7=0.05  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:28:03Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.00 ftnwp=0.04 qlfz8=0.01 j5zt7=0.05  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:28:08Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.1  | rg4fq=0.00 ftnwp=0.05 qlfz8=0.00 j5zt7=0.07  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:28:13Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.1  | rg4fq=0.00 ftnwp=0.05 qlfz8=0.01 j5zt7=0.07  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:28:19Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.1  | rg4fq=0.00 ftnwp=0.05 qlfz8=0.03 j5zt7=0.09  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:28:24Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.00 ftnwp=0.04 qlfz8=0.04 j5zt7=0.09  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:28:29Z | 4/4 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.00 ftnwp=0.03 qlfz8=0.06 j5zt7=0.09  | ftnwp:1/1:Running j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:28:34Z | 4/3 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.00 ftnwp=0.02 qlfz8=0.07 j5zt7=0.09  | j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:28:40Z | 4/3 | 0 | rg4fq=0.0 ftnwp=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.01 ftnwp=0.02 qlfz8=0.07 j5zt7=0.08  | j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:28:45Z | 4/3 | 0 | rg4fq=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.03 qlfz8=0.07 j5zt7=0.07  | j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:28:50Z | 3/3 | 0 | rg4fq=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.05 qlfz8=0.07 j5zt7=0.06  | j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:28:55Z | 3/3 | 0 | rg4fq=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.07 qlfz8=0.06 j5zt7=0.05  | j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:29:01Z | 3/3 | 0 | rg4fq=0.0 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.09 qlfz8=0.05 j5zt7=0.03  | j5zt7:1/1:Running qlfz8:1/1:Running rg4fq:1/1:Running 
+05:29:06Z | 3/2 | 0 | rg4fq=0.1 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.09 qlfz8=0.05 j5zt7=0.02  | qlfz8:1/1:Running rg4fq:1/1:Running 
+05:29:11Z | 3/2 | 0 | rg4fq=0.1 qlfz8=0.0 j5zt7=0.0  | rg4fq=0.09 qlfz8=0.05 j5zt7=0.02  | qlfz8:1/1:Running rg4fq:1/1:Running 
+05:29:16Z | 3/2 | 0 | rg4fq=0.1 qlfz8=0.0  | rg4fq=0.09 qlfz8=0.04  | qlfz8:1/1:Running rg4fq:1/1:Running 
+05:29:22Z | 2/2 | 0 | rg4fq=0.1 qlfz8=0.0  | rg4fq=0.09 qlfz8=0.03  | qlfz8:1/1:Running rg4fq:1/1:Running 
+05:29:27Z | 2/2 | 0 | rg4fq=0.1 qlfz8=0.0  | rg4fq=0.09 qlfz8=0.03  | qlfz8:1/1:Running rg4fq:1/1:Running 
+05:29:32Z | 2/2 | 0 | rg4fq=0.1 qlfz8=0.0  | rg4fq=0.09 qlfz8=0.02  | qlfz8:1/1:Running rg4fq:1/1:Running 
+05:29:37Z | 2/2 | 0 | rg4fq=0.1 qlfz8=0.0  | rg4fq=0.09 qlfz8=0.01  | qlfz8:1/1:Running rg4fq:1/1:Running 
