@@ -1,0 +1,49 @@
+# ALTERNATIVE: plain resource-metric CPU HPA (metrics-server, no Prometheus).
+# Only meaningful when the VPP workers do NOT busy-poll, i.e. the Deployment
+# runs with UPF_RX_MODE=adaptive or interrupt (upf_k8s_vpp_conf.sh adds
+# `set interface rx-mode <if> adaptive|interrupt` for n4/n6/tap3): idle
+# workers then block in epoll and cgroup CPU follows load. With the default
+# polling rx-mode cgroup CPU is pinned at the limit (16 cores) at any load
+# and this HPA would scale straight to maxReplicas (demonstrated by part 1
+# of poc/hpa-dpdk). UPF_PMD_MGMT=on (MWAITX) does NOT help here: a core
+# waiting in MWAITX is still accounted as running by the kernel.
+#
+# Semantics differ from upf-hpa.yaml: Kubernetes averages utilisation over
+# all pods, so one hot pod at 90% next to three idle pods (avg 22%) does not
+# scale out, and scale-in happens as soon as the average falls below
+# 60% / tolerance instead of only when every vCPU is idle. Use upf-hpa.yaml
+# for the "any pod > 60% out / all vCPUs < 1% in" rule.
+# ContainerResource ignores the vpp-exporter sidecar.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: upf-hpa-cpu
+  namespace: upf
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: upf-hpa
+  minReplicas: 2
+  maxReplicas: 14
+  metrics:
+    - type: ContainerResource
+      containerResource:
+        name: cpu
+        container: upf-dp
+        target:
+          type: Utilization
+          averageUtilization: 60
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 60
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 60
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 300

@@ -1,0 +1,55 @@
+# Helm values for prometheus-community/prometheus: the default
+# "kubernetes-pods" job scrapes the annotated control API port (8080:
+# sessions, drain state, worker busy clocks, rx-mode, N3 tap and mlx5 VF
+# counters) and maps pod labels (app=upf-hpa) onto the series; the extra jobs
+# scrape the VPP stats exporter of the same pods, the SR-IOV PF-side VF
+# counters and the per-vCPU C0 exporter. honor_labels keeps the
+# namespace/pod labels those node exporters attach (the consuming UPF pod,
+# not the exporter). Scaling rules: upf-scaling-rules.yaml.
+server:
+  global:
+    scrape_interval: 15s
+    evaluation_interval: 15s
+extraScrapeConfigs: |
+  - job_name: upf-vpp-stats
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names: [upf]
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_container_port_name]
+        action: keep
+        regex: vpp-metrics
+      - source_labels: [__meta_kubernetes_namespace]
+        target_label: namespace
+      - source_labels: [__meta_kubernetes_pod_name]
+        target_label: pod
+      - source_labels: [__meta_kubernetes_pod_label_app]
+        target_label: app
+  - job_name: sriov-metrics-exporter
+    honor_labels: true
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names: [monitoring]
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name]
+        action: keep
+        regex: sriov-metrics-exporter
+      - source_labels: [__meta_kubernetes_pod_container_port_name]
+        action: keep
+        regex: metrics
+  - job_name: upf-cstate-exporter
+    honor_labels: true
+    scrape_interval: 5s
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names: [monitoring]
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name]
+        action: keep
+        regex: upf-cstate-exporter
+      - source_labels: [__meta_kubernetes_pod_container_port_name]
+        action: keep
+        regex: metrics

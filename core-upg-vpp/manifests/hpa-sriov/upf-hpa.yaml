@@ -1,0 +1,75 @@
+# autoscaling/v2 HPA on CPU utilisation with max/all semantics:
+#   scale out when the CPU utilisation of ANY UPF pod > 60%
+#   scale in  when C0 < 1% on ALL vCPUs of ALL UPF pods
+# "CPU utilisation" is per-vCPU C0 (hardware residency when workers can leave
+# C0, VPP worker busy fraction for plain polling PMDs, which are always in
+# C0 and show 100% cgroup CPU). HPA Pods/Resource metrics are averaged across
+# pods, so both conditions are evaluated in Prometheus
+# (metrics/upf-scaling-rules.yaml, also the only place the 60/1 thresholds
+# live) and arrive as one External metric through Prometheus Adapter:
+#   upf_scaling_signal >= 1.15 -> desired = ceil(signal x ready pods), +1 pod per minute
+#   upf_scaling_signal == 0    -> desired = minReplicas, after 300s, -1 pod per 5 min
+#   upf_scaling_signal == 1    -> hold
+# Each scale-in victim drains through preStop (upf_prestop_drain.sh) for up
+# to UPF_DRAIN_TIMEOUT; pod-deletion-cost is not set, so the ReplicaSet picks
+# the victim (see docs/hpa-sriov-scaling.md).
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: upf-hpa
+  namespace: upf
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: upf-hpa
+  minReplicas: 2
+  # <= free N4/N6 VF pairs across UPF nodes (8 VFs per PF in the CX-7
+  # policy, 7 usable per node + 1 surge) and <= nodes x (isolated cores / 16)
+  # x (1G hugepages / 4) on the CX-7's NUMA node.
+  maxReplicas: 14
+  metrics:
+    - type: External
+      external:
+        metric:
+          name: upf_scaling_signal
+          selector:
+            matchLabels:
+              app: upf-hpa
+        target:
+          type: Value
+          value: "1"
+    # Optional secondary signals (HPA takes the max recommendation across
+    # metrics; these are pod averages). Targets: ~70% of the per-pod
+    # zero-loss throughput measured with scripts/trex for this pod size.
+    # - type: Pods
+    #   pods:
+    #     metric: {name: upf_rx_packets_per_second}
+    #     target: {type: AverageValue, averageValue: "8M"}
+    # - type: Pods
+    #   pods:
+    #     metric: {name: upf_active_sessions}
+    #     target: {type: AverageValue, averageValue: "800"}
+    # - type: Pods
+    #   pods:
+    #     metric: {name: upf_rx_miss_per_second}
+    #     target: {type: AverageValue, averageValue: "1k"}
+  behavior:
+    scaleUp:
+      # EAL init + 1G hugepage mapping + mlx5 probe take tens of seconds;
+      # adding one pod per minute lets the new pod become Ready and attract
+      # sessions before the signal is re-evaluated.
+      stabilizationWindowSeconds: 60
+      selectPolicy: Max
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 60
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      selectPolicy: Min
+      # One drain at a time; each victim may take up to UPF_DRAIN_TIMEOUT.
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 300

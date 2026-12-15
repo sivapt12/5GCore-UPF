@@ -1,0 +1,98 @@
+# Intel / k8snetworkplumbingwg SR-IOV Network Metrics Exporter: per-VF
+# counters read from the PF (sysfs/netlink), mapped to the consuming pod via
+# the kubelet PodResources API. Based on the upstream deployment manifest;
+# pin the image tag and re-check flags against that release.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: sriov-metrics-exporter
+  namespace: monitoring
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: sriov-metrics-exporter
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: sriov-metrics-exporter
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: sriov-metrics-exporter
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: sriov-metrics-exporter
+    spec:
+      serviceAccountName: sriov-metrics-exporter
+      # netlink VF stats must be read in the host network namespace (PF).
+      hostNetwork: true
+      nodeSelector:
+        node-role.kubernetes.io/upf: ""
+      tolerations:
+        - operator: Exists
+      containers:
+        - name: exporter
+          image: ghcr.io/k8snetworkplumbingwg/sriov-network-metrics-exporter:latest
+          args:
+            - --path.kubecgroup=/host/kubecgroup
+            - --path.sysbuspci=/host/sys/bus/pci/devices/
+            - --path.sysclassnet=/host/sys/class/net/
+            - --path.cpucheckpoint=/host/cpu_manager_state
+            - --path.kubeletsocket=/host/kubelet.sock
+            - --collector.kubepoddevice=true
+            - --collector.vfstatspriority=sysfs,netlink
+          ports:
+            - name: metrics
+              containerPort: 9808
+          securityContext:
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          volumeMounts:
+            - name: kubeletsocket
+              mountPath: /host/kubelet.sock
+              readOnly: true
+            - name: sysbuspci
+              mountPath: /host/sys/bus/pci/devices
+              readOnly: true
+            - name: sysdevices
+              mountPath: /host/sys/devices
+              readOnly: true
+            - name: sysclassnet
+              mountPath: /host/sys/class/net
+              readOnly: true
+            - name: kubecgroup
+              mountPath: /host/kubecgroup
+              readOnly: true
+            - name: cpucheckpoint
+              mountPath: /host/cpu_manager_state
+              readOnly: true
+      volumes:
+        - name: kubeletsocket
+          hostPath:
+            path: /var/lib/kubelet/pod-resources/kubelet.sock
+            type: Socket
+        - name: sysbuspci
+          hostPath:
+            path: /sys/bus/pci/devices
+        - name: sysdevices
+          hostPath:
+            path: /sys/devices
+        - name: sysclassnet
+          hostPath:
+            path: /sys/class/net
+        - name: kubecgroup
+          hostPath:
+            path: /sys/fs/cgroup/kubepods.slice
+        - name: cpucheckpoint
+          hostPath:
+            path: /var/lib/kubelet/cpu_manager_state
+            type: File

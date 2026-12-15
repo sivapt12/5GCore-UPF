@@ -1,0 +1,142 @@
+# promtool unit tests for the PoC scaling rules (monitoring/prometheus-values.yaml,
+# extracted to rules.yml by validate.sh). Each namespace is one scenario.
+rule_files: [rules.yml]
+evaluation_interval: 5s
+tests:
+  - interval: 5s
+    input_series:
+      # ns1 hot spot: pod a 75% on both vCPUs, pod b idle (average 37.5%)
+      - series: 'pmd_worker_busy_seconds_total{namespace="ns1",app="pmd-app",pod="a",queue="0"}'
+        values: '0+3x40'
+      - series: 'pmd_worker_busy_seconds_total{namespace="ns1",app="pmd-app",pod="a",queue="1"}'
+        values: '0+3x40'
+      - series: 'pmd_worker_busy_seconds_total{namespace="ns1",app="pmd-app",pod="b",queue="0"}'
+        values: '0+0x40'
+      - series: 'pmd_worker_busy_seconds_total{namespace="ns1",app="pmd-app",pod="b",queue="1"}'
+        values: '0+0x40'
+      # ns2 just above 60%: 62.5% -> signal clamped to 1.15 (outside HPA tolerance)
+      - series: 'pmd_worker_busy_seconds_total{namespace="ns2",app="pmd-app",pod="a",queue="0"}'
+        values: '0+2.5x40'
+      # ns3 dead band: one vCPU at 2% (>= 1%), the rest idle -> hold
+      - series: 'pmd_worker_busy_seconds_total{namespace="ns3",app="pmd-app",pod="a",queue="0"}'
+        values: '0+0.08x40'
+      - series: 'pmd_worker_busy_seconds_total{namespace="ns3",app="pmd-app",pod="a",queue="1"}'
+        values: '0+0x40'
+      - series: 'pmd_worker_busy_seconds_total{namespace="ns3",app="pmd-app",pod="b",queue="0"}'
+        values: '0+0x40'
+      # ns4 every vCPU of every pod < 1% (max 0.5%) -> scale in
+      - series: 'pmd_worker_busy_seconds_total{namespace="ns4",app="pmd-app",pod="a",queue="0"}'
+        values: '0+0.02x40'
+      - series: 'pmd_worker_busy_seconds_total{namespace="ns4",app="pmd-app",pod="b",queue="0"}'
+        values: '0+0x40'
+      # ns5 the hot pod is draining (excluded), the other is idle -> scale in
+      - series: 'pmd_worker_busy_seconds_total{namespace="ns5",app="pmd-app",pod="a",queue="0"}'
+        values: '0+3x40'
+      - series: 'pmd_worker_busy_seconds_total{namespace="ns5",app="pmd-app",pod="b",queue="0"}'
+        values: '0+0x40'
+      # interrupt mode: C0 = on-CPU time / wall (ns6: 70% of one vCPU -> 70/60)
+      - series: 'pmd_worker_busy_seconds_total{namespace="ns6",app="pmd-app-irq",pod="a",queue="0"}'
+        values: '0+1x40'
+      - series: 'pmd_worker_cpu_seconds_total{namespace="ns6",app="pmd-app-irq",pod="a",queue="0"}'
+        values: '0+3.5x40'
+      # polling workers: 0.8 core of thread CPU each
+      - series: 'pmd_worker_cpu_seconds_total{namespace="ns1",app="pmd-app",pod="a",queue="0"}'
+        values: '0+4x40'
+      - series: 'pmd_worker_cpu_seconds_total{namespace="ns1",app="pmd-app",pod="a",queue="1"}'
+        values: '0+4x40'
+      - series: 'pmd_worker_cpu_seconds_total{namespace="ns1",app="pmd-app",pod="b",queue="0"}'
+        values: '0+4x40'
+      - series: 'pmd_worker_cpu_seconds_total{namespace="ns1",app="pmd-app",pod="b",queue="1"}'
+        values: '0+4x40'
+      - series: 'pmd_worker_cpu_seconds_total{namespace="ns2",app="pmd-app",pod="a",queue="0"}'
+        values: '0+4x40'
+      - series: 'pmd_worker_cpu_seconds_total{namespace="ns3",app="pmd-app",pod="a",queue="0"}'
+        values: '0+4x40'
+      - series: 'pmd_worker_cpu_seconds_total{namespace="ns3",app="pmd-app",pod="a",queue="1"}'
+        values: '0+4x40'
+      - series: 'pmd_worker_cpu_seconds_total{namespace="ns3",app="pmd-app",pod="b",queue="0"}'
+        values: '0+4x40'
+      - series: 'pmd_worker_cpu_seconds_total{namespace="ns4",app="pmd-app",pod="a",queue="0"}'
+        values: '0+4x40'
+      - series: 'pmd_worker_cpu_seconds_total{namespace="ns4",app="pmd-app",pod="b",queue="0"}'
+        values: '0+4x40'
+      - series: 'pmd_worker_cpu_seconds_total{namespace="ns5",app="pmd-app",pod="a",queue="0"}'
+        values: '0+4x40'
+      - series: 'pmd_worker_cpu_seconds_total{namespace="ns5",app="pmd-app",pod="b",queue="0"}'
+        values: '0+4x40'
+      - series: 'pmd_rx_mode_polling{namespace="ns1",pod="a"}'
+        values: '1x40'
+      - series: 'pmd_rx_mode_polling{namespace="ns1",pod="b"}'
+        values: '1x40'
+      - series: 'pmd_rx_mode_polling{namespace="ns2",pod="a"}'
+        values: '1x40'
+      - series: 'pmd_rx_mode_polling{namespace="ns3",pod="a"}'
+        values: '1x40'
+      - series: 'pmd_rx_mode_polling{namespace="ns3",pod="b"}'
+        values: '1x40'
+      - series: 'pmd_rx_mode_polling{namespace="ns4",pod="a"}'
+        values: '1x40'
+      - series: 'pmd_rx_mode_polling{namespace="ns4",pod="b"}'
+        values: '1x40'
+      - series: 'pmd_rx_mode_polling{namespace="ns5",pod="a"}'
+        values: '1x40'
+      - series: 'pmd_rx_mode_polling{namespace="ns5",pod="b"}'
+        values: '1x40'
+      - series: 'pmd_rx_mode_polling{namespace="ns6",pod="a"}'
+        values: '0x40'
+      - series: 'pmd_draining{namespace="ns1",pod="a"}'
+        values: '0x40'
+      - series: 'pmd_draining{namespace="ns1",pod="b"}'
+        values: '0x40'
+      - series: 'pmd_draining{namespace="ns2",pod="a"}'
+        values: '0x40'
+      - series: 'pmd_draining{namespace="ns3",pod="a"}'
+        values: '0x40'
+      - series: 'pmd_draining{namespace="ns3",pod="b"}'
+        values: '0x40'
+      - series: 'pmd_draining{namespace="ns4",pod="a"}'
+        values: '0x40'
+      - series: 'pmd_draining{namespace="ns4",pod="b"}'
+        values: '0x40'
+      - series: 'pmd_draining{namespace="ns5",pod="a"}'
+        values: '1x40'
+      - series: 'pmd_draining{namespace="ns5",pod="b"}'
+        values: '0x40'
+      - series: 'pmd_draining{namespace="ns6",pod="a"}'
+        values: '0x40'
+    promql_expr_test:
+      - expr: round(100 * pmd:scaling_signal{namespace="ns1"})
+        eval_time: 2m
+        exp_samples:
+          - labels: '{namespace="ns1",app="pmd-app"}'
+            value: 125
+      - expr: round(10 * avg by (namespace) (pmd:pod_cpu_util:percent{namespace="ns1"}))
+        eval_time: 2m
+        exp_samples:
+          - labels: '{namespace="ns1"}'
+            value: 375
+      - expr: round(100 * pmd:scaling_signal{namespace="ns2"})
+        eval_time: 2m
+        exp_samples:
+          - labels: '{namespace="ns2",app="pmd-app"}'
+            value: 115
+      - expr: pmd:scaling_signal{namespace="ns3"}
+        eval_time: 2m
+        exp_samples:
+          - labels: 'pmd:scaling_signal{namespace="ns3",app="pmd-app"}'
+            value: 1
+      - expr: pmd:scaling_signal{namespace="ns4"}
+        eval_time: 2m
+        exp_samples:
+          - labels: 'pmd:scaling_signal{namespace="ns4",app="pmd-app"}'
+            value: 0
+      - expr: pmd:scaling_signal{namespace="ns5"}
+        eval_time: 2m
+        exp_samples:
+          - labels: 'pmd:scaling_signal{namespace="ns5",app="pmd-app"}'
+            value: 0
+      - expr: round(100 * pmd:vcpu_c0:percent{namespace="ns6"})
+        eval_time: 2m
+        exp_samples:
+          - labels: '{namespace="ns6",app="pmd-app-irq",pod="a",queue="0"}'
+            value: 7000

@@ -1,0 +1,213 @@
+# DPDK-like poll-mode app with the production lifecycle wiring:
+#   readinessProbe gated on EAL/VF/mempool/workers, preStop drain via the
+#   control API, long terminationGracePeriodSeconds, one "VF" per pod from a
+#   finite node pool (extended resource poc.dpdk.io/vf, patched onto the node
+#   by demo.sh to emulate a pre-provisioned SR-IOV VF pool).
+# Two busy-polling worker threads per pod (= two pinned worker vCPUs in
+# production), each exporting its own C0 / useful-utilisation counters.
+# The HPA consumes the External metric pmd_scaling_signal (Prometheus rules in
+# monitoring/prometheus-values.yaml): scale out when ANY pod's CPU utilisation
+# > 60%, scale in only when C0 < 1% on EVERY vCPU of EVERY pod.
+# In kind everything rides on eth0; production uses a tap for N3 and ConnectX-7
+# SR-IOV VFs for N4/N6, see core-upg-vpp/manifests/hpa-sriov/.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: pmd-app
+  namespace: hpa-poc
+---
+# pmd-app keeps controller.kubernetes.io/pod-deletion-cost = active sessions,
+# so on scale-in the ReplicaSet removes the pod with the fewest sessions.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: pmd-app-deletion-cost
+  namespace: hpa-poc
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: pmd-app-deletion-cost
+  namespace: hpa-poc
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: pmd-app-deletion-cost
+subjects:
+  - kind: ServiceAccount
+    name: pmd-app
+    namespace: hpa-poc
+---
+# The Service exists for its EndpointSlice: the steering layer (trafficgen)
+# reads ready/terminating conditions from it. Data packets go pod-to-pod.
+apiVersion: v1
+kind: Service
+metadata:
+  name: pmd-app
+  namespace: hpa-poc
+spec:
+  selector:
+    app: pmd-app
+  ports:
+    - name: data
+      protocol: UDP
+      port: 2152
+      targetPort: data
+    - name: mgmt
+      protocol: TCP
+      port: 8080
+      targetPort: mgmt
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pmd-app
+  namespace: hpa-poc
+  labels:
+    app: pmd-app
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: pmd-app
+  template:
+    metadata:
+      labels:
+        app: pmd-app
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: /metrics
+    spec:
+      serviceAccountName: pmd-app
+      # Must exceed preStop drain timeout (120s) + SIGTERM handling.
+      terminationGracePeriodSeconds: 150
+      containers:
+        - name: pmd
+          image: poc/hpa-dpdk-app:dev
+          imagePullPolicy: IfNotPresent
+          command: ["/usr/local/bin/pmd-app"]
+          env:
+            - name: WORKERS
+              value: "2"
+            - name: RX_MODE
+              value: polling
+            # Modelled per-packet processing cost (GTP-U decap + PDR/FAR
+            # lookup): makes useful utilisation proportional to load.
+            - name: WORK_PER_PACKET
+              value: 200us
+            - name: EAL_INIT_DELAY
+              value: "5s"
+            - name: MEMPOOL_MB
+              value: "64"
+            - name: SESSION_IDLE_TIMEOUT
+              value: "10s"
+            - name: DRAIN_TIMEOUT
+              value: "120s"
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+          ports:
+            - name: mgmt
+              containerPort: 8080
+              protocol: TCP
+            - name: data
+              containerPort: 2152
+              protocol: UDP
+          resources:
+            requests:
+              cpu: "1"
+              memory: 256Mi
+              poc.dpdk.io/vf: "1"
+            limits:
+              cpu: "1"
+              memory: 256Mi
+              poc.dpdk.io/vf: "1"
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: mgmt
+            periodSeconds: 2
+            timeoutSeconds: 2
+            failureThreshold: 1
+            successThreshold: 1
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: mgmt
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              exec:
+                command: ["/usr/local/bin/pmd-app", "drain", "--wait", "--timeout=120s"]
+---
+# CPU-utilisation HPA with max/all semantics. HPA Pods metrics are averaged
+# across pods, so "any pod > 60%" and "all vCPUs of all pods < 1%" are
+# computed in Prometheus and delivered as one External metric:
+#   pmd_scaling_signal >= 1.15 -> desired = ceil(signal x ready pods) (+1 pod)
+#   pmd_scaling_signal == 0    -> desired = minReplicas (after the 300s window)
+#   pmd_scaling_signal == 1    -> hold (dead band between the two thresholds)
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: pmd-app
+  namespace: hpa-poc
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: pmd-app
+  minReplicas: 2
+  # = size of the node VF pool (poc.dpdk.io/vf capacity).
+  maxReplicas: 4
+  metrics:
+    - type: External
+      external:
+        metric:
+          name: pmd_scaling_signal
+          selector:
+            matchLabels:
+              app: pmd-app
+        target:
+          type: Value
+          value: "1"
+    # Optional secondary signals (averaged across pods), e.g.:
+    # - type: Pods
+    #   pods:
+    #     metric: {name: pmd_rx_packets_per_second}
+    #     target: {type: AverageValue, averageValue: "4000"}
+  behavior:
+    scaleUp:
+      # A new pod takes ~10s to become Ready and only then attracts new
+      # sessions; adding one pod per 30s lets the signal settle in between.
+      stabilizationWindowSeconds: 15
+      selectPolicy: Max
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 30
+    scaleDown:
+      # demo.sh patches this when SCALE_DOWN_WINDOW is set (default 300).
+      stabilizationWindowSeconds: 300
+      selectPolicy: Min
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 30

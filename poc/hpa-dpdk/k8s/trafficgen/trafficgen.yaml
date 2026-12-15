@@ -1,0 +1,78 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: trafficgen
+  namespace: hpa-poc
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: trafficgen-endpoints
+  namespace: hpa-poc
+rules:
+  - apiGroups: ["discovery.k8s.io"]
+    resources: ["endpointslices"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: trafficgen-endpoints
+  namespace: hpa-poc
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: trafficgen-endpoints
+subjects:
+  - kind: ServiceAccount
+    name: trafficgen
+    namespace: hpa-poc
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: trafficgen
+  namespace: hpa-poc
+  labels:
+    app: trafficgen
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: trafficgen
+  template:
+    metadata:
+      labels:
+        app: trafficgen
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8081"
+        prometheus.io/path: /metrics
+    spec:
+      serviceAccountName: trafficgen
+      containers:
+        - name: trafficgen
+          image: poc/hpa-dpdk-app:dev
+          imagePullPolicy: IfNotPresent
+          command: ["/usr/local/bin/trafficgen"]
+          env:
+            - name: SERVICE_NAME
+              value: pmd-app
+            - name: SESSIONS
+              value: "0"
+            - name: PPS_PER_SESSION
+              value: "25"
+            - name: SESSION_MIN
+              value: 20s
+            - name: SESSION_MAX
+              value: 60s
+          ports:
+            - name: ctl
+              containerPort: 8081
+          resources:
+            requests:
+              cpu: 250m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 256Mi

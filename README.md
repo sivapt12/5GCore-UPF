@@ -27,6 +27,12 @@ The main deployment file:
 core-upg-vpp/manifests/upf_deployment.yaml
 ```
 
+Horizontal autoscaling (CPU-utilisation/C0 HPA: any pod > 60% scales out,
+all vCPUs < 1% scales in; ConnectX-7 SR-IOV VFs for N4/N6, tap for N3;
+drain-safe scale-in) is described in [`docs/hpa-sriov-scaling.md`](docs/hpa-sriov-scaling.md),
+with reference manifests in `core-upg-vpp/manifests/hpa-sriov/` and a
+runnable kind PoC in `poc/hpa-dpdk/`.
+
 ---
 
 ## 1. Architecture Overview

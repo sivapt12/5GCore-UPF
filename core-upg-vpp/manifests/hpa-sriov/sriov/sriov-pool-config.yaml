@@ -1,0 +1,16 @@
+# RDMA subsystem in exclusive network-namespace mode on UPF nodes: an RDMA
+# device (the VF's mlx5_N) is visible only in the netns of the pod that owns
+# the VF, which the DPDK mlx5 PMD needs in order to open the right uverbs
+# device inside the pod. maxUnavailable limits how many UPF nodes the
+# operator drains at once when it applies policy changes.
+apiVersion: sriovnetwork.openshift.io/v1
+kind: SriovNetworkPoolConfig
+metadata:
+  name: upf-nodes
+  namespace: sriov-network-operator
+spec:
+  nodeSelector:
+    matchLabels:
+      node-role.kubernetes.io/upf: ""
+  maxUnavailable: 1
+  rdmaMode: exclusive

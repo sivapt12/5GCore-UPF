@@ -1,0 +1,50 @@
+# KubeletConfiguration excerpt for UPF worker nodes (merge into
+# /var/lib/kubelet/config.yaml). Not a cluster object: applied per node.
+#
+# Kernel command line (GRUB) pre-reserves 1G hugepages and isolates the PMD
+# cores before the kubelet starts, e.g. for a 2-socket EPYC with SMT:
+#   default_hugepagesz=1G hugepagesz=1G hugepages=32
+#   isolcpus=managed_irq,domain,8-63,72-127 nohz_full=8-63,72-127
+#   rcu_nocbs=8-63,72-127 irqaffinity=0-7,64-71
+#   iommu=pt amd_iommu=on
+# reservedSystemCPUs must be the complement of the isolated set so the
+# static CPU manager hands out only isolated cores to Guaranteed UPF pods.
+#
+# NUMA locality with the ConnectX-7: topologyManagerPolicy single-numa-node
+# admits a UPF pod only if its exclusive CPUs, hugepages (memory manager)
+# and both N4/N6 VFs (the SR-IOV device plugin reports the VF's NUMA node;
+# do not set excludeTopology in the policy) come from the same NUMA node.
+# Put the 1G pages where the NIC is instead of splitting them evenly:
+#   cat /sys/class/net/ens6f0np0/device/numa_node        # e.g. 0
+#   echo 32 > /sys/devices/system/node/node0/hugepages/hugepages-1048576kB/nr_hugepages
+# (or hugepages=0 on the cmdline + a systemd unit doing the above before the
+# kubelet starts), and size isolcpus so that NUMA node holds enough isolated
+# cores for maxReplicas-per-node x 16.
+#
+# C0-based scaling needs real C-states on the isolated cores: do NOT use
+# idle=poll, processor.max_cstate=0 or intel_idle.max_cstate=0 on UPF nodes,
+# keep C1/C2 enabled in the power profile used for the UPF cores, and load
+# the msr module for upf-cstate-exporter (modprobe msr).
+apiVersion: kubelet.config.k8s.io/v1beta1
+kind: KubeletConfiguration
+cpuManagerPolicy: static
+cpuManagerPolicyOptions:
+  full-pcpus-only: "true"
+cpuManagerReconcilePeriod: 5s
+reservedSystemCPUs: "0-7,64-71"
+topologyManagerPolicy: single-numa-node
+topologyManagerScope: pod
+memoryManagerPolicy: Static
+reservedMemory:
+  - numaNode: 0
+    limits:
+      memory: 2Gi
+  - numaNode: 1
+    limits:
+      memory: 2Gi
+systemReserved:
+  memory: 3Gi
+kubeReserved:
+  memory: 1Gi
+evictionHard:
+  memory.available: 100Mi

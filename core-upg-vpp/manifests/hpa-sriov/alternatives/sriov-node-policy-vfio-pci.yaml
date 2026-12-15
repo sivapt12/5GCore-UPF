@@ -1,0 +1,41 @@
+# ALTERNATIVE ONLY - not used with the production ConnectX-7 NIC
+# (sriov/sriov-node-policy-cx7.yaml, mlx5 bifurcated: netdevice + isRdma).
+# vfio-pci variant of the UPF N4/N6 VF pool for NICs whose DPDK PMD needs the
+# VF bound to vfio-pci (Intel E810 "ice"/iavf, X710 i40e, Broadcom bnxt).
+# Binding a ConnectX VF to vfio-pci makes it unusable by the mlx5 PMD.
+# PF names are placeholders: set them to the N4/N6 PFs of the UPF nodes.
+# With vfio-pci the VF has no kernel netdev, so the ethtool/RDMA VF counters
+# of the control API are unavailable; use sriov-metrics-exporter (PF view).
+# Resource names match the intel_sriov_dpdk-style naming in
+# manifests/configMap.yaml.
+apiVersion: sriovnetwork.openshift.io/v1
+kind: SriovNetworkNodePolicy
+metadata:
+  name: upf-n4-vfio
+  namespace: sriov-network-operator
+spec:
+  resourceName: intel_vf_n4_dpdk
+  nodeSelector:
+    node-role.kubernetes.io/upf: ""
+  priority: 20
+  numVfs: 16
+  nicSelector:
+    vendor: "8086"
+    pfNames: ["ens1f0"]
+  deviceType: vfio-pci
+---
+apiVersion: sriovnetwork.openshift.io/v1
+kind: SriovNetworkNodePolicy
+metadata:
+  name: upf-n6-vfio
+  namespace: sriov-network-operator
+spec:
+  resourceName: intel_vf_n6_dpdk
+  nodeSelector:
+    node-role.kubernetes.io/upf: ""
+  priority: 20
+  numVfs: 16
+  nicSelector:
+    vendor: "8086"
+    pfNames: ["ens1f1"]
+  deviceType: vfio-pci

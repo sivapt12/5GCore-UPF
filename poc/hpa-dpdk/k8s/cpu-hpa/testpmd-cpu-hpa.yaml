@@ -1,0 +1,54 @@
+# ANTI-PATTERN on purpose: CPU-based HPA on a DPDK poll-mode app.
+# testpmd receives 0 packets, yet its PMD lcore spins at 100% of its CPU
+# limit, so the HPA sees ~100% utilisation and scales to maxReplicas at idle.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: testpmd
+  namespace: hpa-poc
+  labels:
+    app: testpmd
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: testpmd
+  template:
+    metadata:
+      labels:
+        app: testpmd
+    spec:
+      containers:
+        - name: testpmd
+          image: poc/testpmd:dev
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: STATS_PERIOD
+              value: "30"
+          resources:
+            requests:
+              cpu: 500m
+              memory: 512Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: testpmd-cpu
+  namespace: hpa-poc
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: testpmd
+  minReplicas: 1
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70

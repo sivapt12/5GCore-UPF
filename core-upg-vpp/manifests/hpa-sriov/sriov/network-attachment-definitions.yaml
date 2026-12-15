@@ -1,0 +1,91 @@
+# n3-macvlan: the N3 (GTP-U) attachment. N3 is NOT an SR-IOV VF: VPP
+# terminates it on a tapv2 interface (tap3, host side "vpp-n3"). Packets
+# reach the tap through this macvlan on the N3/N4-side ConnectX-7 PF:
+#
+#   gNB --GTP-U--> PF ens6f0np0 --macvlan--> pod "n3-net" --tc mirred--> "vpp-n3" --tapv2--> VPP tap3
+#
+# The entrypoint gives VPP's tap3 the macvlan's MAC and the macvlan's
+# whereabouts address, removes the address from the kernel, and wires
+# n3-net <-> vpp-n3 with tc ingress mirred redirects in both directions, so
+# the kernel only moves frames (no routing, ARP or conntrack). Each replica
+# therefore has its own N3 address, which it advertises as the F-TEID IP in
+# PFCP session responses; the gNB sends a session's GTP-U straight to the
+# replica that owns the session.
+#
+# Used with both the SR-IOV operator and the standalone device plugin.
+apiVersion: k8s.cni.cncf.io/v1
+kind: NetworkAttachmentDefinition
+metadata:
+  name: n3-macvlan
+  namespace: upf
+spec:
+  config: |
+    {
+      "cniVersion": "0.3.1",
+      "name": "n3-macvlan",
+      "type": "macvlan",
+      "master": "ens6f0np0",
+      "mode": "bridge",
+      "mtu": 1600,
+      "ipam": {
+        "type": "whereabouts",
+        "range": "192.168.72.0/24",
+        "range_start": "192.168.72.200",
+        "range_end": "192.168.72.239",
+        "gateway": "192.168.72.1"
+      }
+    }
+---
+# Equivalent N4/N6 NADs for clusters that keep the standalone SR-IOV device
+# plugin (manifests/sriovdp-daemonset.yaml + a configMap.yaml entry selecting
+# 15b3:101e VFs of ens6f0np0 / ens6f1np1 with "isRdma": true) instead of the
+# operator. Same content as sriov-networks.yaml renders.
+apiVersion: k8s.cni.cncf.io/v1
+kind: NetworkAttachmentDefinition
+metadata:
+  name: sriov-n4-net
+  namespace: upf
+  annotations:
+    k8s.v1.cni.cncf.io/resourceName: intel.com/mlx_vf_n4_dpdk
+spec:
+  config: |
+    {
+      "cniVersion": "0.3.1",
+      "name": "sriov-n4-net",
+      "type": "sriov",
+      "spoofchk": "off",
+      "trust": "on",
+      "link_state": "enable",
+      "ipam": {
+        "type": "whereabouts",
+        "range": "192.168.70.0/24",
+        "range_start": "192.168.70.200",
+        "range_end": "192.168.70.239",
+        "gateway": "192.168.70.1"
+      }
+    }
+---
+apiVersion: k8s.cni.cncf.io/v1
+kind: NetworkAttachmentDefinition
+metadata:
+  name: sriov-n6-net
+  namespace: upf
+  annotations:
+    k8s.v1.cni.cncf.io/resourceName: intel.com/mlx_vf_n6_dpdk
+spec:
+  config: |
+    {
+      "cniVersion": "0.3.1",
+      "name": "sriov-n6-net",
+      "type": "sriov",
+      "spoofchk": "off",
+      "trust": "on",
+      "link_state": "enable",
+      "ipam": {
+        "type": "whereabouts",
+        "range": "192.168.73.0/24",
+        "range_start": "192.168.73.200",
+        "range_end": "192.168.73.239",
+        "gateway": "192.168.73.1"
+      }
+    }
