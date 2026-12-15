@@ -24,6 +24,7 @@
 # VF pool (the PoC emulates pre-provisioned SR-IOV VFs with a finite extended resource):
 #   VF_RESOURCE (poc.dpdk.io/vf), VF_POOL (4), VF_NODE (first schedulable worker node)
 #   ADVERTISE_VF=0       do not patch any node; use VF_RESOURCE as advertised by a real device plugin
+#   WORKLOAD_NODE=<node> pin every PoC pod (testpmd, pmd-app, trafficgen) to this node, e.g. when only it has the images
 # Cluster add-ons:
 #   MON_NS (monitoring)  namespace for Prometheus + Prometheus Adapter
 #   METRICS_SERVER_MANIFEST  URL or file; metrics-server is only installed if metrics.k8s.io is missing
@@ -76,7 +77,8 @@ render() {
     sed -e "s#poc/hpa-dpdk-app:dev#$IMG_APP#g" \
         -e "s#poc/testpmd:dev#$IMG_TESTPMD#g" \
         -e "s#imagePullPolicy: IfNotPresent#imagePullPolicy: $IMAGE_PULL_POLICY#" \
-        -e "s#poc\.dpdk\.io/vf#$VF_RESOURCE#g" "$f"
+        -e "s#poc\.dpdk\.io/vf#$VF_RESOURCE#g" \
+        ${WORKLOAD_NODE:+-e "s#^      containers:\$#      nodeSelector:\n        kubernetes.io/hostname: $WORKLOAD_NODE\n      containers:#"} "$f"
     echo "---"
   done
 }

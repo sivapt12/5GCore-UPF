@@ -1,0 +1,36 @@
+kubernetes-admin@kubernetes
+epycpwr00        Ready      control-plane   159d   v1.34.13   10.216.149.122   <none>   Ubuntu 24.04.3 LTS   6.8.0-110-generic   containerd://2.2.4
+epycpwr02        Ready      worker          159d   v1.34.13   10.216.176.247   <none>   Ubuntu 24.04.3 LTS   6.8.0-147-generic   containerd://2.1.5
+epycpwr03        Ready      worker          43d    v1.31.14   10.216.179.3     <none>   Ubuntu 24.04 LTS     6.8.0-139-generic   containerd://2.2.1
+falcon-1139-os   Ready      worker          11d    v1.34.13   10.100.153.135   <none>   Ubuntu 26.04 LTS     7.0.0-14-generic    containerd://2.2.2
+falcon-1150-os   Ready      worker          11d    v1.34.13   10.100.146.125   <none>   Ubuntu 26.04 LTS     7.0.0-44-generic    containerd://2.2.2
+k8-node01        NotReady   worker          29d    v1.34.13   10.100.152.226   <none>   Ubuntu 24.04.5 LTS   6.8.0-146-generic   docker://28.3.3
+smc8222          NotReady   worker          158d   v1.31.14   10.216.179.93    <none>   Ubuntu 24.04.4 LTS   6.8.0-117-generic   containerd://2.2.1
+{"client":"v1.34.13","server":"v1.34.13"}
+NAME                               READY   STATUS    RESTARTS   AGE   IP             NODE        NOMINATED NODE   READINESS GATES
+pod/pmd-app-b879ccc5b-8b562        1/1     Running   0          15m   10.244.3.241   epycpwr03   <none>           <none>
+pod/pmd-app-b879ccc5b-xpkzq        1/1     Running   0          15m   10.244.3.243   epycpwr03   <none>           <none>
+pod/pmd-app-irq-5f45c5b498-wwfcg   1/1     Running   0          15m   10.244.3.242   epycpwr03   <none>           <none>
+pod/trafficgen-5dd7754684-w7spq    1/1     Running   0          15m   10.244.3.244   epycpwr03   <none>           <none>
+
+NAME              TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)             AGE   SELECTOR
+service/pmd-app   ClusterIP   10.97.141.168   <none>        2152/UDP,8080/TCP   15m   app=pmd-app
+
+NAME                          READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS   IMAGES                 SELECTOR
+deployment.apps/pmd-app       2/2     2            2           15m   pmd          poc/hpa-dpdk-app:dev   app=pmd-app
+deployment.apps/pmd-app-irq   1/1     1            1           15m   pmd          poc/hpa-dpdk-app:dev   app=pmd-app-irq
+deployment.apps/trafficgen    1/1     1            1           15m   trafficgen   poc/hpa-dpdk-app:dev   app=trafficgen
+
+NAME                                     DESIRED   CURRENT   READY   AGE   CONTAINERS   IMAGES                 SELECTOR
+replicaset.apps/pmd-app-b879ccc5b        2         2         2       15m   pmd          poc/hpa-dpdk-app:dev   app=pmd-app,pod-template-hash=b879ccc5b
+replicaset.apps/pmd-app-irq-5f45c5b498   1         1         1       15m   pmd          poc/hpa-dpdk-app:dev   app=pmd-app-irq,pod-template-hash=5f45c5b498
+replicaset.apps/trafficgen-5dd7754684    1         1         1       15m   trafficgen   poc/hpa-dpdk-app:dev   app=trafficgen,pod-template-hash=5dd7754684
+
+NAME                                                  REFERENCE                TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+horizontalpodautoscaler.autoscaling/pmd-app           Deployment/pmd-app       0/1           2         4         2          15m
+horizontalpodautoscaler.autoscaling/pmd-app-irq-cpu   Deployment/pmd-app-irq   cpu: 0%/60%   1         2         1          15m
+NAME                                 READY   STATUS    RESTARTS   AGE
+prometheus-adapter-dd8f498bd-4kb8c   1/1     Running   0          19m
+prometheus-server-69dbc9c98-2w27t    2/2     Running   0          19m
+NAME             READY   UP-TO-DATE   AVAILABLE   AGE
+metrics-server   1/1     1            1           20m

@@ -1,0 +1,134 @@
+time | replicas(current/desired) | signal | per-pod util% (avg vCPU C0) | per-pod max-vCPU C0% | pods
+11:43:31Z | /0 |  |  |  | 8b562:0/1:Running xpkzq:0/1:ContainerCreating 
+11:43:36Z | /0 |  |  |  | 8b562:0/1:Running xpkzq:0/1:Running 
+11:43:42Z | /0 |  |  |  | 8b562:1/1:Running xpkzq:1/1:Running 
+11:43:47Z | 2/0 |  |  |  | 8b562:1/1:Running xpkzq:1/1:Running 
+11:43:53Z | 2/0 |  | 8b562=0.0 xpkzq=0.0  | 8b562=0.00 xpkzq=0.00  | 8b562:1/1:Running xpkzq:1/1:Running 
+11:43:58Z | 2/0 |  | 8b562=0.0 xpkzq=0.0  | 8b562=0.00 xpkzq=0.00  | 8b562:1/1:Running xpkzq:1/1:Running 
+11:44:03Z | 2/2 | 0 | 8b562=0.0 xpkzq=0.0  | 8b562=0.00 xpkzq=0.00  | 8b562:1/1:Running xpkzq:1/1:Running 
+11:44:09Z | 2/2 | 0 | 8b562=0.0 xpkzq=0.0  | 8b562=0.00 xpkzq=0.00  | 8b562:1/1:Running xpkzq:1/1:Running 
+11:44:14Z | 2/2 | 0 | 8b562=0.0 xpkzq=0.0  | 8b562=0.00 xpkzq=0.00  | 8b562:1/1:Running xpkzq:1/1:Running 
+11:44:19Z | 2/2 | 0 | 8b562=0.0 xpkzq=0.0  | 8b562=0.00 xpkzq=0.00  | 8b562:1/1:Running xpkzq:1/1:Running 
+11:44:25Z | 2/2 | 0 | 8b562=0.0 xpkzq=0.0  | 8b562=0.00 xpkzq=0.00  | 8b562:1/1:Running xpkzq:1/1:Running 
+11:44:30Z | 2/2 | 0 | 8b562=0.0 xpkzq=0.0  | 8b562=0.00 xpkzq=0.00  | 8b562:1/1:Running xpkzq:1/1:Running 
+11:44:36Z | 2/2 | 0 | 8b562=0.0 xpkzq=0.0  | 8b562=0.00 xpkzq=0.00  | 8b562:1/1:Running xpkzq:1/1:Running 
+11:44:41Z | 2/2 | 0 | 8b562=0.0 xpkzq=0.0  | 8b562=0.00 xpkzq=0.00  | 8b562:1/1:Running xpkzq:1/1:Running 
+11:44:46Z | 2/2 | 1 | 8b562=9.2 xpkzq=0.0  | 8b562=10.23 xpkzq=0.00  | 8b562:1/1:Running xpkzq:1/1:Running 
+11:44:52Z | 2/2 | 1 | 8b562=24.4 xpkzq=0.0  | 8b562=27.01 xpkzq=0.00  | 8b562:1/1:Running xpkzq:1/1:Running 
+11:44:57Z | 2/2 | 1 | 8b562=39.6 xpkzq=0.0  | 8b562=43.77 xpkzq=0.00  | 8b562:1/1:Running xpkzq:1/1:Running 
+11:45:02Z | 2/2 | 1 | 8b562=54.8 xpkzq=0.0  | 8b562=60.36 xpkzq=0.00  | 8b562:1/1:Running xpkzq:1/1:Running 
+11:45:08Z | 2/2 | 1 | 8b562=69.9 xpkzq=0.0  | 8b562=76.83 xpkzq=0.00  | 8b562:1/1:Running xpkzq:1/1:Running 
+11:45:13Z | 2/2 | 1 | 8b562=76.8 xpkzq=0.0  | 8b562=85.51 xpkzq=0.00  | 8b562:1/1:Running xpkzq:1/1:Running 
+11:45:19Z | 2/3 | 1278m | 8b562=76.5 xpkzq=0.0  | 8b562=87.56 xpkzq=0.00  | 8b562:1/1:Running lldkm:0/1:Running xpkzq:1/1:Running 
+11:45:24Z | 2/3 | 1278m | 8b562=76.2 xpkzq=0.0  | 8b562=87.99 xpkzq=0.00  | 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:45:29Z | 2/3 | 1278m | 8b562=76.2 xpkzq=0.0  | 8b562=86.84 xpkzq=0.00  | 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:45:35Z | 3/3 | 1269m | 8b562=75.9 xpkzq=0.0 lldkm=0.0  | 8b562=83.54 xpkzq=0.00 lldkm=0.00  | 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:45:40Z | 3/3 | 1269m | 8b562=75.7 xpkzq=0.0 lldkm=0.0  | 8b562=79.95 xpkzq=0.00 lldkm=0.00  | 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:45:46Z | 3/3 | 1269m | 8b562=75.7 xpkzq=0.0 lldkm=0.0  | 8b562=76.96 xpkzq=0.00 lldkm=0.00  | 2rskn:0/1:ContainerCreating 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:45:51Z | 3/4 | 1261m | 8b562=75.9 xpkzq=0.0 lldkm=0.0  | 8b562=78.16 xpkzq=0.00 lldkm=0.00  | 2rskn:0/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:45:56Z | 3/4 | 1261m | 8b562=75.9 xpkzq=0.0 lldkm=0.0  | 8b562=81.59 xpkzq=0.00 lldkm=0.00  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:46:02Z | 4/4 | 1267m | 8b562=76.1 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=85.19 xpkzq=0.00 lldkm=0.00 2rskn=0.00  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:46:07Z | 4/4 | 1267m | 8b562=76.2 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=89.36 xpkzq=0.00 lldkm=0.00 2rskn=0.00  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:46:12Z | 4/4 | 1267m | 8b562=76.2 xpkzq=0.0 lldkm=0.0 2rskn=0.1  | 8b562=92.03 xpkzq=0.02 lldkm=0.03 2rskn=0.15  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:46:18Z | 4/4 | 1253m | 8b562=75.2 xpkzq=0.7 lldkm=0.4 2rskn=0.7  | 8b562=92.82 xpkzq=0.68 lldkm=0.53 2rskn=1.45  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:46:23Z | 4/4 | 1253m | 8b562=72.8 xpkzq=1.8 lldkm=1.2 2rskn=1.7  | 8b562=90.34 xpkzq=1.83 lldkm=1.25 2rskn=3.48  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:46:29Z | 4/4 | 1253m | 8b562=68.7 xpkzq=3.4 lldkm=2.5 2rskn=2.9  | 8b562=76.37 xpkzq=7.44 lldkm=5.47 2rskn=9.20  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:46:34Z | 4/4 | 1150m | 8b562=55.5 xpkzq=8.5 lldkm=7.0 2rskn=6.7  | 8b562=67.07 xpkzq=10.75 lldkm=8.91 2rskn=12.90  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:46:39Z | 4/4 | 1150m | 8b562=48.1 xpkzq=11.1 lldkm=9.6 2rskn=9.3  | 8b562=58.01 xpkzq=13.56 lldkm=12.90 2rskn=17.24  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:46:45Z | 4/4 | 1150m | 8b562=41.1 xpkzq=13.5 lldkm=12.0 2rskn=12.2  | 8b562=49.62 xpkzq=15.87 lldkm=17.06 2rskn=21.85  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:46:50Z | 4/4 | 1 | 8b562=34.6 xpkzq=15.6 lldkm=13.9 2rskn=14.4  | 8b562=42.18 xpkzq=17.25 lldkm=20.45 2rskn=24.83  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:46:55Z | 4/4 | 1 | 8b562=29.5 xpkzq=17.3 lldkm=15.2 2rskn=15.7  | 8b562=35.77 xpkzq=17.66 lldkm=23.07 2rskn=26.09  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:47:01Z | 4/4 | 1 | 8b562=26.2 xpkzq=18.7 lldkm=15.7 2rskn=16.7  | 8b562=31.75 xpkzq=20.72 lldkm=24.72 2rskn=26.41  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:47:06Z | 4/4 | 1 | 8b562=23.7 xpkzq=19.9 lldkm=16.2 2rskn=17.2  | 8b562=28.69 xpkzq=23.06 lldkm=26.11 2rskn=25.63  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:47:12Z | 4/4 | 1 | 8b562=22.1 xpkzq=20.8 lldkm=16.8 2rskn=17.3  | 8b562=26.21 xpkzq=25.58 lldkm=26.59 2rskn=24.82  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:47:17Z | 4/4 | 1 | 8b562=21.0 xpkzq=21.2 lldkm=17.3 2rskn=17.3  | 8b562=24.52 xpkzq=26.75 lldkm=27.06 2rskn=23.47  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:47:22Z | 4/4 | 1 | 8b562=20.1 xpkzq=21.2 lldkm=18.0 2rskn=17.9  | 8b562=23.20 xpkzq=26.46 lldkm=27.55 2rskn=22.29  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:47:28Z | 4/4 | 1 | 8b562=19.1 xpkzq=20.8 lldkm=18.8 2rskn=18.8  | 8b562=21.65 xpkzq=25.03 lldkm=28.13 2rskn=22.31  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:47:33Z | 4/4 | 1 | 8b562=18.0 xpkzq=20.2 lldkm=19.3 2rskn=19.9  | 8b562=19.39 xpkzq=23.74 lldkm=28.27 2rskn=22.93  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:47:38Z | 4/4 | 1 | 8b562=17.3 xpkzq=19.1 lldkm=20.0 2rskn=20.6  | 8b562=17.32 xpkzq=21.55 lldkm=28.85 2rskn=22.58  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:47:44Z | 4/4 | 1 | 8b562=16.9 xpkzq=18.9 lldkm=20.0 2rskn=20.6  | 8b562=20.18 xpkzq=19.90 lldkm=26.30 2rskn=21.43  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:47:49Z | 4/4 | 1 | 8b562=16.3 xpkzq=19.6 lldkm=20.2 2rskn=19.8  | 8b562=20.38 xpkzq=20.54 lldkm=24.10 2rskn=22.31  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:47:55Z | 4/4 | 1 | 8b562=16.2 xpkzq=20.3 lldkm=20.7 2rskn=19.2  | 8b562=20.78 xpkzq=21.05 lldkm=22.50 2rskn=23.52  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:48:00Z | 4/4 | 1 | 8b562=16.3 xpkzq=20.5 lldkm=20.4 2rskn=18.8  | 8b562=21.63 xpkzq=20.76 lldkm=20.58 2rskn=24.42  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:48:05Z | 4/4 | 1 | 8b562=16.5 xpkzq=20.5 lldkm=20.5 2rskn=19.1  | 8b562=22.76 xpkzq=20.78 lldkm=21.90 2rskn=25.28  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:48:11Z | 4/4 | 1 | 8b562=17.0 xpkzq=20.1 lldkm=19.9 2rskn=19.8  | 8b562=23.92 xpkzq=20.37 lldkm=22.04 2rskn=25.50  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:48:16Z | 4/4 | 1 | 8b562=17.6 xpkzq=19.3 lldkm=19.2 2rskn=20.4  | 8b562=25.37 xpkzq=19.82 lldkm=21.29 2rskn=24.76  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:48:22Z | 4/4 | 1 | 8b562=17.9 xpkzq=18.3 lldkm=18.2 2rskn=20.0  | 8b562=25.63 xpkzq=18.67 lldkm=20.39 2rskn=23.39  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:48:27Z | 4/4 | 1 | 8b562=17.7 xpkzq=17.7 lldkm=17.5 2rskn=19.0  | 8b562=24.63 xpkzq=18.09 lldkm=19.45 2rskn=21.07  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:48:32Z | 4/4 | 1 | 8b562=16.4 xpkzq=16.2 lldkm=16.3 2rskn=17.2  | 8b562=21.55 xpkzq=16.87 lldkm=17.95 2rskn=17.52  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:48:38Z | 4/4 | 1 | 8b562=14.8 xpkzq=14.2 lldkm=15.3 2rskn=14.5  | 8b562=18.40 xpkzq=14.63 lldkm=16.40 2rskn=14.64  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:48:43Z | 4/4 | 1 | 8b562=12.8 xpkzq=11.5 lldkm=13.5 2rskn=11.8  | 8b562=15.11 xpkzq=11.89 lldkm=14.30 2rskn=11.86  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:48:48Z | 4/4 | 1 | 8b562=10.6 xpkzq=9.0 lldkm=11.5 2rskn=9.7  | 8b562=12.33 xpkzq=9.24 lldkm=12.29 2rskn=9.79  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:48:54Z | 4/4 | 1 | 8b562=7.7 xpkzq=4.4 lldkm=6.5 2rskn=5.8  | 8b562=8.77 xpkzq=5.19 lldkm=7.13 2rskn=6.44  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:48:59Z | 4/4 | 1 | 8b562=6.3 xpkzq=2.6 lldkm=4.4 2rskn=4.0  | 8b562=6.98 xpkzq=3.12 lldkm=5.15 2rskn=4.59  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:49:05Z | 4/4 | 1 | 8b562=4.9 xpkzq=1.6 lldkm=2.8 2rskn=2.6  | 8b562=5.23 xpkzq=2.00 lldkm=3.77 2rskn=3.01  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:49:10Z | 4/4 | 1 | 8b562=3.7 xpkzq=0.8 lldkm=1.5 2rskn=1.4  | 8b562=3.78 xpkzq=0.96 lldkm=2.20 2rskn=1.56  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:49:15Z | 4/4 | 1 | 8b562=2.4 xpkzq=0.1 lldkm=0.8 2rskn=0.5  | 8b562=2.74 xpkzq=0.10 lldkm=1.44 2rskn=0.70  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:49:21Z | 4/4 | 1 | 8b562=1.1 xpkzq=0.0 lldkm=0.5 2rskn=0.1  | 8b562=1.70 xpkzq=0.05 lldkm=0.91 2rskn=0.15  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:49:26Z | 4/4 | 1 | 8b562=0.4 xpkzq=0.1 lldkm=0.2 2rskn=0.0  | 8b562=0.75 xpkzq=0.06 lldkm=0.38 2rskn=0.00  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:49:31Z | 4/4 | 0 | 8b562=0.1 xpkzq=0.1 lldkm=0.0 2rskn=0.0  | 8b562=0.23 xpkzq=0.06 lldkm=0.06 2rskn=0.00  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:49:37Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.1 lldkm=0.0 2rskn=0.0  | 8b562=0.05 xpkzq=0.06 lldkm=0.05 2rskn=0.02  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:49:42Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.1 lldkm=0.0 2rskn=0.0  | 8b562=0.05 xpkzq=0.06 lldkm=0.04 2rskn=0.03  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:49:47Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.1 lldkm=0.0 2rskn=0.0  | 8b562=0.05 xpkzq=0.06 lldkm=0.03 2rskn=0.04  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:49:53Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.1 lldkm=0.0 2rskn=0.0  | 8b562=0.05 xpkzq=0.06 lldkm=0.02 2rskn=0.05  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:49:58Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.1 lldkm=0.0 2rskn=0.0  | 8b562=0.06 xpkzq=0.05 lldkm=0.01 2rskn=0.06  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:50:04Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.08 xpkzq=0.04 lldkm=0.02 2rskn=0.06  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:50:09Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.09 xpkzq=0.03 lldkm=0.03 2rskn=0.06  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:50:14Z | 4/4 | 0 | 8b562=0.1 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.10 xpkzq=0.02 lldkm=0.04 2rskn=0.06  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:50:20Z | 4/4 | 0 | 8b562=0.1 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.10 xpkzq=0.01 lldkm=0.05 2rskn=0.06  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:50:25Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.09 xpkzq=0.02 lldkm=0.06 2rskn=0.06  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:50:31Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.08 xpkzq=0.03 lldkm=0.05 2rskn=0.07  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:50:36Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.07 xpkzq=0.04 lldkm=0.04 2rskn=0.07  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:50:41Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.06 xpkzq=0.05 lldkm=0.04 2rskn=0.07  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:50:47Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.06 xpkzq=0.05 lldkm=0.04 2rskn=0.08  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:50:52Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.06 xpkzq=0.04 lldkm=0.04 2rskn=0.09  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:50:57Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.06 xpkzq=0.03 lldkm=0.05 2rskn=0.09  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:51:03Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.06 xpkzq=0.01 lldkm=0.06 2rskn=0.09  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:51:08Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.05 xpkzq=0.02 lldkm=0.06 2rskn=0.09  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:51:14Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.05 xpkzq=0.04 lldkm=0.06 2rskn=0.06  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:51:19Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.04 xpkzq=0.06 lldkm=0.06 2rskn=0.06  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:51:24Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.03 xpkzq=0.06 lldkm=0.06 2rskn=0.06  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:51:30Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.02 xpkzq=0.06 lldkm=0.06 2rskn=0.06  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:51:35Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.1 2rskn=0.0  | 8b562=0.01 xpkzq=0.06 lldkm=0.06 2rskn=0.06  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:51:40Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.1 2rskn=0.0  | 8b562=0.00 xpkzq=0.06 lldkm=0.06 2rskn=0.06  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:51:46Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.00 xpkzq=0.05 lldkm=0.05 2rskn=0.05  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:51:51Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.01 xpkzq=0.04 lldkm=0.05 2rskn=0.05  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:51:57Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0 2rskn=0.1  | 8b562=0.02 xpkzq=0.03 lldkm=0.05 2rskn=0.05  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:52:02Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0 2rskn=0.1  | 8b562=0.03 xpkzq=0.02 lldkm=0.05 2rskn=0.06  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:52:07Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.05 xpkzq=0.01 lldkm=0.05 2rskn=0.04  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:52:13Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.07 xpkzq=0.02 lldkm=0.04 2rskn=0.03  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:52:18Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.07 xpkzq=0.03 lldkm=0.04 2rskn=0.02  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:52:24Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.07 xpkzq=0.05 lldkm=0.04 2rskn=0.00  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:52:29Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.1 lldkm=0.0 2rskn=0.0  | 8b562=0.07 xpkzq=0.06 lldkm=0.04 2rskn=0.00  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:52:34Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.07 xpkzq=0.06 lldkm=0.05 2rskn=0.00  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:52:40Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.08 xpkzq=0.06 lldkm=0.05 2rskn=0.00  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:52:45Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.09 xpkzq=0.06 lldkm=0.05 2rskn=0.00  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:52:50Z | 4/4 | 0 | 8b562=0.1 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.10 xpkzq=0.06 lldkm=0.05 2rskn=0.00  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:52:56Z | 4/4 | 0 | 8b562=0.1 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.09 xpkzq=0.06 lldkm=0.06 2rskn=0.00  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:53:01Z | 4/4 | 0 | 8b562=0.1 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.08 xpkzq=0.06 lldkm=0.05 2rskn=0.01  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:53:07Z | 4/4 | 0 | 8b562=0.1 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.07 xpkzq=0.06 lldkm=0.04 2rskn=0.02  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:53:12Z | 4/4 | 0 | 8b562=0.1 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.06 xpkzq=0.06 lldkm=0.03 2rskn=0.04  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:53:17Z | 4/4 | 0 | 8b562=0.1 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.06 xpkzq=0.05 lldkm=0.02 2rskn=0.06  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:53:23Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.06 xpkzq=0.04 lldkm=0.02 2rskn=0.08  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:53:28Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.06 xpkzq=0.03 lldkm=0.03 2rskn=0.09  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:53:34Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.04 xpkzq=0.02 lldkm=0.07 2rskn=0.08  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:53:39Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.03 xpkzq=0.03 lldkm=0.08 2rskn=0.06  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:53:44Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.03 xpkzq=0.04 lldkm=0.08 2rskn=0.04  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:53:50Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.03 xpkzq=0.05 lldkm=0.08 2rskn=0.02  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:53:55Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.04 xpkzq=0.05 lldkm=0.07 2rskn=0.01  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:54:00Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.1 lldkm=0.0 2rskn=0.0  | 8b562=0.05 xpkzq=0.06 lldkm=0.06 2rskn=0.01  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:54:06Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.1 lldkm=0.0 2rskn=0.0  | 8b562=0.06 xpkzq=0.06 lldkm=0.04 2rskn=0.02  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:54:11Z | 4/4 | 0 | 8b562=0.0 xpkzq=0.1 lldkm=0.0 2rskn=0.0  | 8b562=0.06 xpkzq=0.06 lldkm=0.03 2rskn=0.03  | 2rskn:1/1:Running 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:54:17Z | 4/3 | 0 | 8b562=0.0 xpkzq=0.1 lldkm=0.0 2rskn=0.0  | 8b562=0.06 xpkzq=0.06 lldkm=0.02 2rskn=0.04  | 2rskn:0/1:Terminating 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:54:22Z | 4/3 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.06 xpkzq=0.06 lldkm=0.01 2rskn=0.05  | 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:54:27Z | 4/3 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0 2rskn=0.0  | 8b562=0.05 xpkzq=0.04 lldkm=0.03 2rskn=0.06  | 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:54:33Z | 3/3 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0  | 8b562=0.04 xpkzq=0.04 lldkm=0.05  | 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:54:38Z | 3/3 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0  | 8b562=0.03 xpkzq=0.04 lldkm=0.07  | 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:54:44Z | 3/3 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0  | 8b562=0.02 xpkzq=0.05 lldkm=0.09  | 8b562:1/1:Running lldkm:1/1:Running xpkzq:1/1:Running 
+11:54:49Z | 3/2 | 0 | 8b562=0.0 xpkzq=0.1 lldkm=0.0  | 8b562=0.02 xpkzq=0.06 lldkm=0.08  | 8b562:1/1:Running lldkm:0/1:Terminating xpkzq:1/1:Running 
+11:54:54Z | 3/2 | 0 | 8b562=0.0 xpkzq=0.1 lldkm=0.0  | 8b562=0.03 xpkzq=0.06 lldkm=0.07  | 8b562:1/1:Running lldkm:0/1:Terminating xpkzq:1/1:Running 
+11:55:00Z | 3/2 | 0 | 8b562=0.0 xpkzq=0.1 lldkm=0.0  | 8b562=0.04 xpkzq=0.06 lldkm=0.07  | 8b562:1/1:Running lldkm:0/1:Terminating xpkzq:1/1:Running 
+11:55:05Z | 2/2 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0  | 8b562=0.07 xpkzq=0.05 lldkm=0.06  | 8b562:1/1:Running lldkm:0/1:Terminating xpkzq:1/1:Running 
+11:55:10Z | 2/2 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0  | 8b562=0.08 xpkzq=0.05 lldkm=0.06  | 8b562:1/1:Running lldkm:0/1:Terminating xpkzq:1/1:Running 
+11:55:16Z | 2/2 | 0 | 8b562=0.0 xpkzq=0.0 lldkm=0.0  | 8b562=0.09 xpkzq=0.05 lldkm=0.06  | 8b562:1/1:Running xpkzq:1/1:Running 
+11:55:21Z | 2/2 | 0 | 8b562=0.1 xpkzq=0.0 lldkm=0.0  | 8b562=0.10 xpkzq=0.05 lldkm=0.06  | 8b562:1/1:Running xpkzq:1/1:Running 
