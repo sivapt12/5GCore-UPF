@@ -129,6 +129,7 @@ do_setup() {
     -f "$PROD_HPA/metrics/prometheus-scrape-config.yaml" \
     -f "$PROD_HPA/metrics/upf-scaling-rules.yaml" \
     --set server.global.scrape_interval=5s \
+    --set server.global.scrape_timeout=4s \
     --set server.global.evaluation_interval=5s \
     --set server.persistentVolume.enabled=false \
     --set alertmanager.enabled=false \
