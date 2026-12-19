@@ -45,6 +45,7 @@ done
 
 # Helm values files, the kubelet excerpt and promtool tests are not cluster objects.
 mapfile -t PROD_FILES < <(find "$PROD" -name '*.yaml' ! -path '*/metrics/prometheus-*' ! -name 'upf-scaling-rules*.yaml' ! -path '*/node-tuning/*' | sort)
+mapfile -t DEMO_FILES < <(find "$REPO/core-upg-vpp/scripts/hpa-demo/manifests" -name '*.yaml' | sort)
 mapfile -t POC_FILES < <(find "$ROOT/k8s" -name '*.yaml' | sort)
 
 echo "== kubeconform (Kubernetes $K8S_VERSION, strict)"
@@ -52,7 +53,7 @@ kubeconform -strict -summary -kubernetes-version "$K8S_VERSION" \
   -schema-location default \
   -schema-location "$SCHEMAS/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json" \
   -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
-  "${POC_FILES[@]}" "${PROD_FILES[@]}" $EXTRA_FILES
+  "${POC_FILES[@]}" "${PROD_FILES[@]}" "${DEMO_FILES[@]}" $EXTRA_FILES
 
 echo "== KubeletConfiguration excerpt parses"
 python3 -c 'import sys, yaml; d = yaml.safe_load(open(sys.argv[1])); assert d["kind"] == "KubeletConfiguration" and d["cpuManagerPolicy"] == "static"; print("ok", sys.argv[1])' \
@@ -96,10 +97,16 @@ for r in kind existing; do
 done
 
 echo "== shell / python syntax"
-for f in "$ROOT"/demo.sh "$ROOT"/validate.sh "$ROOT"/images/testpmd/run-testpmd.sh "$REPO"/core-upg-vpp/scripts/k8s-lifecycle/*.sh "$REPO"/core-upg-vpp/scripts/k8s-lifecycle/drain.d/*.sh; do
+for f in "$ROOT"/demo.sh "$ROOT"/validate.sh "$ROOT"/images/testpmd/run-testpmd.sh \
+         "$REPO"/core-upg-vpp/scripts/k8s-lifecycle/*.sh \
+         "$REPO"/core-upg-vpp/scripts/k8s-lifecycle/drain.d/*.sh \
+         "$REPO"/core-upg-vpp/scripts/hpa-demo/*.sh; do
   bash -n "$f"
 done
-python3 -c "import ast, sys; ast.parse(open(sys.argv[1]).read())" "$REPO/core-upg-vpp/scripts/k8s-lifecycle/upf_ctl_api.py"
+for py in "$REPO"/core-upg-vpp/scripts/k8s-lifecycle/upf_ctl_api.py \
+          "$REPO"/core-upg-vpp/scripts/hpa-demo/*.py; do
+  python3 -c "import ast, sys; ast.parse(open(sys.argv[1]).read())" "$py"
+done
 python3 -c 'import ast, sys, yaml; [ast.parse(d["data"]["exporter.py"]) for d in yaml.safe_load_all(open(sys.argv[1])) if d["kind"] == "ConfigMap"]' \
   "$PROD/metrics/upf-cstate-exporter.yaml"
 echo "  ok"

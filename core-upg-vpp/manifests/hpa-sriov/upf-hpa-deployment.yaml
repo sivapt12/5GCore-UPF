@@ -20,6 +20,58 @@ kind: Namespace
 metadata:
   name: upf
 ---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: upf-hpa
+  namespace: upf
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: upf-hpa
+  namespace: upf
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: upf-hpa
+  namespace: upf
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: upf-hpa
+subjects:
+  - kind: ServiceAccount
+    name: upf-hpa
+    namespace: upf
+---
+# Headless service exposing Ready UPF replicas via EndpointSlices for
+# SMF/steering discovery and control-API inspection.
+apiVersion: v1
+kind: Service
+metadata:
+  name: upf-hpa
+  namespace: upf
+  labels:
+    app: upf-hpa
+spec:
+  clusterIP: None
+  selector:
+    app: upf-hpa
+  ports:
+    - name: ctl
+      port: 8080
+      targetPort: 8080
+    - name: pfcp
+      port: 8805
+      protocol: UDP
+      targetPort: 8805
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -54,6 +106,7 @@ spec:
         prometheus.io/port: "8080"
         prometheus.io/path: /metrics
     spec:
+      serviceAccountName: upf-hpa
       nodeSelector:
         node-role.kubernetes.io/upf: ""
       # > UPF_DRAIN_TIMEOUT (600) + VPP shutdown. PDU sessions are long-lived;
@@ -79,6 +132,16 @@ spec:
             capabilities:
               add: ["ALL"]
           env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  apiVersion: v1
+                  fieldPath: metadata.name
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  apiVersion: v1
+                  fieldPath: metadata.namespace
             - name: POD_UID
               valueFrom:
                 fieldRef:

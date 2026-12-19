@@ -26,13 +26,14 @@ set -euo pipefail
 : "${N3_CIDR:?}" "${N3_MAC:?}" "${N3_GW:?}" "${N4_CIDR:?}" "${N4_GW:?}" "${N6_CIDR:?}" "${N6_GW:?}"
 POD_ID=${POD_ID:-}
 RUN_DIR=${UPF_RUN_DIR:-/run/vpp}
+CONF_DIR=${UPF_CONF_DIR:-/etc}
 RX_MODE=${RX_MODE:-polling}
 PMD_MGMT=${PMD_MGMT:-off}
 NODE_ID=${NODE_ID:-vpp-upf.node.5gcn.mnc95.mcc208.3gppnetwork.org}
 N3_MTU=${N3_MTU:-1500}
 N6_MTU=${N6_MTU:-1500}
-CONF_FILE="/etc/startup${POD_ID}.conf"
-EXEC_FILE="/etc/upfdpdk${POD_ID}.txt"
+CONF_FILE="${CONF_DIR}/startup${POD_ID}.conf"
+EXEC_FILE="${CONF_DIR}/upfdpdk${POD_ID}.txt"
 
 IFS=',' read -ra WK <<< "$WORKERS"
 NW=${#WK[@]}
@@ -134,4 +135,5 @@ EOF
 } > "$EXEC_FILE"
 
 echo "${RX_MODE}" > "$RUN_DIR/rx_mode"
+echo "${PMD_MGMT}" > "$RUN_DIR/pmd_mgmt"
 echo "generated $CONF_FILE and $EXEC_FILE (N3 tap3=${N3_CIDR} mac ${N3_MAC}, N4 ${PCI_N4}=${N4_CIDR}, N6 ${PCI_N6}=${N6_CIDR}, workers=${WORKERS}, rx-mode=${RX_MODE}, pmd-mgmt=${PMD_MGMT})"

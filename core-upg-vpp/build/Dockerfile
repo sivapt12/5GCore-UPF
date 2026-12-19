@@ -36,8 +36,13 @@ RUN apt-get -qq update \
        pciutils \
        net-tools \
        iproute2 \
+       ethtool \
+       jq \
        pkgconf \
        libibverbs-dev \
+       libibverbs1 \
+       libmlx5-1 \
+       ibverbs-providers \
        libmicrohttpd-dev \
        libcurl4-openssl-dev \
        libhyperscan-dev \
@@ -177,6 +182,10 @@ RUN cd $UPF_HOME/upg-vpp/upf-plugin \
 
 RUN cp -a $UPF_HOME/vpp/build-root/install-vpp-native/vpp/bin/. ${UPF_INSTALL}/bin/
 RUN cp -r $UPF_HOME/vpp/build-root/install-vpp-native/vpp/lib/x86_64-linux-gnu ${UPF_INSTALL}/lib/
+RUN pip3 install --no-cache-dir $UPF_HOME/vpp/src/vpp-api/python
+RUN chmod +x $UPF_HOME/scripts/k8s-lifecycle/*.sh \
+             $UPF_HOME/scripts/k8s-lifecycle/upf_ctl_api.py \
+             $UPF_HOME/scripts/k8s-lifecycle/drain.d/*.sh
 RUN sudo groupadd vpp \
   && sudo mkdir -p /run/vpp \
   && sudo chown root:vpp /run/vpp

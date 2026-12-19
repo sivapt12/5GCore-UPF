@@ -21,14 +21,20 @@ import glob
 import json
 import os
 import re
+import ssl
 import subprocess
 import threading
 import time
+import urllib.error
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 RUN_DIR = os.environ.get("UPF_RUN_DIR", "/run/vpp")
+SYSFS_ROOT = os.environ.get("UPF_SYSFS_ROOT", "/sys")
 POD_ID = os.environ.get("UPF_POD_ID", "")
+POD_NAME = os.environ.get("POD_NAME", "")
+POD_NAMESPACE = os.environ.get("POD_NAMESPACE", "")
 SOCK = os.environ.get("UPF_CLI_SOCK", f"{RUN_DIR}/cli{POD_ID}.sock")
 LC_DIR = os.path.dirname(os.path.abspath(__file__))
 HOOK_DIR = os.environ.get("UPF_DRAIN_HOOK_DIR", f"{LC_DIR}/drain.d")
@@ -98,6 +104,7 @@ def start_drain():
     if draining():
         return False
     open(f"{RUN_DIR}/draining", "w").close()
+    patch_pod_deletion_cost(-1000)
     log(f"DRAIN: entering drain mode, active_sessions={active_sessions(0)}")
     run_hooks("drain")
     return True
@@ -118,8 +125,50 @@ def wait_drained(timeout):
 
 
 RUNTIME_HDR = re.compile(r"^Thread (\d+) (\S+) \(lcore (\d+)\)")
-_metrics = {"text": "", "busy_source": "none"}
+_metrics = {"text": "", "busy_source": "none", "ready": False, "deletion_cost": None}
 _papi = {"stats": None}
+_last_patched_cost = {"value": None, "disabled": False}
+
+
+def patch_pod_deletion_cost(cost):
+    """Set controller.kubernetes.io/pod-deletion-cost so ReplicaSet scale-in
+    preferentially selects the pod with the fewest active PFCP sessions."""
+    if _last_patched_cost["disabled"] or not (POD_NAME and POD_NAMESPACE):
+        return
+    if _last_patched_cost["value"] == cost:
+        return
+    host = os.environ.get("KUBERNETES_SERVICE_HOST")
+    port = os.environ.get("KUBERNETES_SERVICE_PORT")
+    tok_path = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+    ca_path = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+    if not (host and port and os.path.exists(tok_path)):
+        _last_patched_cost["disabled"] = True
+        return
+    try:
+        tok = open(tok_path).read().strip()
+        ctx = ssl.create_default_context(cafile=ca_path)
+        url = f"https://{host}:{port}/api/v1/namespaces/{POD_NAMESPACE}/pods/{POD_NAME}"
+        payload = json.dumps({
+            "metadata": {"annotations": {"controller.kubernetes.io/pod-deletion-cost": str(cost)}}
+        }).encode()
+        req = urllib.request.Request(
+            url,
+            data=payload,
+            method="PATCH",
+            headers={
+                "Authorization": f"Bearer {tok}",
+                "Content-Type": "application/strategic-merge-patch+json",
+            },
+        )
+        with urllib.request.urlopen(req, context=ctx, timeout=5):
+            pass
+        _last_patched_cost["value"] = cost
+    except urllib.error.HTTPError as e:
+        if e.code in (401, 403):
+            log(f"pod-deletion-cost patch disabled (HTTP {e.code}; grant pods patch RBAC to enable)")
+            _last_patched_cost["disabled"] = True
+    except Exception:
+        pass
 
 
 def worker_clocks_papi():
@@ -221,7 +270,7 @@ def vf_lines():
                     out.append(f'upf_vf_ethtool_total{{ifname="{ifname}",stat="{k}"}} {v.strip()}')
         except (OSError, subprocess.TimeoutExpired):
             pass
-        oob = read_int(f"/sys/bus/pci/devices/{pci}/infiniband/{rdma}/ports/1/hw_counters/out_of_buffer")
+        oob = read_int(f"{SYSFS_ROOT}/bus/pci/devices/{pci}/infiniband/{rdma}/ports/1/hw_counters/out_of_buffer")
         if oob is not None:
             out.append(f'upf_vf_rdma_out_of_buffer_total{{ifname="{ifname}",rdma="{rdma}"}} {oob}')
     return out
@@ -250,9 +299,15 @@ def sampler():
         # workers actually leave C0: interrupt/adaptive rx-mode, or polling
         # with pmd-mgmt monitor (MWAITX). A plain polling PMD is always C0.
         lines.append(f"upf_c0_hw_valid {int((not polling) or PMD_MGMT)}")
+        is_ready, _ = ready()
+        sessions = max(active_sessions(0), 0)
+        cost = -1000 if draining() else sessions
+        patch_pod_deletion_cost(cost)
+        lines.append("# TYPE upf_pod_deletion_cost gauge")
+        lines.append(f"upf_pod_deletion_cost {cost}")
         lines += kernel_if_lines()
         lines += vf_lines()
-        _metrics.update(text="\n".join(lines) + "\n", busy_source=source)
+        _metrics.update(text="\n".join(lines) + "\n", busy_source=source, ready=is_ready, deletion_cost=cost)
         time.sleep(SAMPLE_EVERY)
 
 
@@ -283,7 +338,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/status":
             self._send(200, self.status())
         elif path == "/metrics":
-            ok, _ = ready()
+            ok = _metrics["ready"] and not draining()
             body = (
                 "# TYPE upf_active_sessions gauge\n"
                 f"upf_active_sessions {max(active_sessions(), 0)}\n"

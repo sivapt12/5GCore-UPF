@@ -1,0 +1,225 @@
+# Runnable Kubernetes Deployment for validating the core-upg-vpp HPA stack
+# on clusters without physical ConnectX-7 SR-IOV NICs (e.g. kind or dev clusters).
+# Runs the production scripts/k8s-lifecycle/ (upf_entrypoint.sh,
+# upf_k8s_vpp_conf.sh, upf_ready.sh, upf_ctl_api.py, upf_prestop_drain.sh)
+# and the vpp-exporter sidecar against the VPP/UPG-VPP runtime harness.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: upf
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: upf-hpa
+  namespace: upf
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: upf-hpa
+  namespace: upf
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: upf-hpa
+  namespace: upf
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: upf-hpa
+subjects:
+  - kind: ServiceAccount
+    name: upf-hpa
+    namespace: upf
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: upf-hpa
+  namespace: upf
+  labels:
+    app: upf-hpa
+spec:
+  clusterIP: None
+  selector:
+    app: upf-hpa
+  ports:
+    - name: ctl
+      port: 8080
+      targetPort: 8080
+    - name: pfcp
+      port: 8805
+      protocol: UDP
+      targetPort: 8805
+    - name: gtpu
+      port: 2152
+      protocol: UDP
+      targetPort: 2152
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: upf-hpa
+  namespace: upf
+  labels:
+    app: upf-hpa
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: upf-hpa
+  template:
+    metadata:
+      labels:
+        app: upf-hpa
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: /metrics
+    spec:
+      serviceAccountName: upf-hpa
+      terminationGracePeriodSeconds: 120
+      containers:
+        - name: upf-dp
+          image: core-upg-vpp/upf-hpa-demo:dev
+          imagePullPolicy: IfNotPresent
+          command: ["/usr/local/bin/upf_k8s_demo_init.sh"]
+          securityContext:
+            privileged: true
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  apiVersion: v1
+                  fieldPath: metadata.name
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  apiVersion: v1
+                  fieldPath: metadata.namespace
+            - name: POD_UID
+              valueFrom:
+                fieldRef:
+                  apiVersion: v1
+                  fieldPath: metadata.uid
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            - name: UPF_N4_RESOURCE
+              value: openshift.io/mlx_vf_n4_dpdk
+            - name: UPF_N6_RESOURCE
+              value: openshift.io/mlx_vf_n6_dpdk
+            - name: UPF_RX_MODE
+              value: polling
+            - name: UPF_PMD_MGMT
+              value: "off"
+            - name: UPF_DRAIN_TIMEOUT
+              value: "90"
+            - name: UPF_CTL_PORT
+              value: "8080"
+            - name: UPF_METRICS_SAMPLE_SECONDS
+              value: "2"
+            - name: UPF_SYSFS_ROOT
+              value: /tmp/upf-sim-sysfs
+            - name: UPF_DEV_ROOT
+              value: /tmp/upf-sim-dev
+            - name: UPF_CPUSET
+              value: "0-2"
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          ports:
+            - name: ctl
+              containerPort: 8080
+            - name: pfcp
+              containerPort: 8805
+              protocol: UDP
+            - name: gtpu
+              containerPort: 2152
+              protocol: UDP
+          startupProbe:
+            exec:
+              command: ["/5gupf/scripts/k8s-lifecycle/upf_ready.sh"]
+            periodSeconds: 2
+            timeoutSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            exec:
+              command: ["/5gupf/scripts/k8s-lifecycle/upf_ready.sh"]
+            periodSeconds: 2
+            timeoutSeconds: 10
+            failureThreshold: 1
+            successThreshold: 1
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "vppctl -s /run/vpp/cli.sock show version >/dev/null"]
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              exec:
+                command: ["/5gupf/scripts/k8s-lifecycle/upf_prestop_drain.sh"]
+          volumeMounts:
+            - name: vpp-run
+              mountPath: /run/vpp
+        - name: vpp-exporter
+          image: core-upg-vpp/upf-hpa-demo:dev
+          imagePullPolicy: IfNotPresent
+          command:
+            - vpp_prometheus_export
+            - port
+            - "9103"
+            - socket-name
+            - /run/vpp/stats.sock
+            - /if/rx
+            - /if/tx
+            - /if/rx-miss
+            - /if/drops
+          ports:
+            - name: vpp-metrics
+              containerPort: 9103
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sh", "-c", "for i in $(seq 1 100); do [ -f /run/vpp/drained ] && exit 0; sleep 1; done"]
+          volumeMounts:
+            - name: vpp-run
+              mountPath: /run/vpp
+      volumes:
+        - name: vpp-run
+          emptyDir: {}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: upf-hpa
+  namespace: upf
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: upf-hpa

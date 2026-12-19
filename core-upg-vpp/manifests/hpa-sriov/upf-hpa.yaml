@@ -11,8 +11,9 @@
 #   upf_scaling_signal == 0    -> desired = minReplicas, after 300s, -1 pod per 5 min
 #   upf_scaling_signal == 1    -> hold
 # Each scale-in victim drains through preStop (upf_prestop_drain.sh) for up
-# to UPF_DRAIN_TIMEOUT; pod-deletion-cost is not set, so the ReplicaSet picks
-# the victim (see docs/hpa-sriov-scaling.md).
+# to UPF_DRAIN_TIMEOUT; upf_ctl_api.py sets controller.kubernetes.io/pod-deletion-cost
+# to active_sessions (-1000 while draining) so ReplicaSet preferentially
+# picks the least-loaded pod during scale-in.
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
