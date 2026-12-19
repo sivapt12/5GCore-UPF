@@ -210,7 +210,9 @@ do_run() {
   say "Per-pod CPU utilisation during hotspot (proving single hot pod > 60% triggers scale-out even when average < 60%):"
   k -n "$MON_NS" exec deploy/prometheus-server -- \
     wget -qO- 'http://127.0.0.1:9090/api/v1/query?query=upf:pod_cpu_util:percent{namespace="upf",app="upf-hpa"}' \
-    | python3 -c 'import json,sys; [print(f"  {r[\"metric\"][\"pod\"]}: {float(r[\"value\"][1]):.2f}%") for r in json.load(sys.stdin)["data"]["result"]]'
+    | python3 -c 'import json,sys
+for r in json.load(sys.stdin)["data"]["result"]:
+    print("  %s: %.2f%%" % (r["metric"]["pod"], float(r["value"][1])))'
 
   wait_until 240 5 "HPA scales out to ${MAX_REPLICAS} Ready replicas" bash -c '
     r=$(kubectl --context "'"$CTX"'" -n upf get deploy upf-hpa -o jsonpath="{.status.readyReplicas}")
