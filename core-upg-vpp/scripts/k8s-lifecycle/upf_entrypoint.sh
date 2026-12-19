@@ -149,9 +149,10 @@ CTL_PID=$!
 VPP_PID=$!
 log "VPP started pid=$VPP_PID; readiness gated by upf_ready.sh"
 
-# L2 wire between the macvlan and VPP's tap: frames are redirected at tc
-# ingress in both directions, so the kernel neither routes nor answers ARP
-# for the N3 address (tap3 has the macvlan's MAC and the N3 address).
+# L2 wire between the macvlan and VPP's tap: prefer bidirectional tc ingress
+# mirred redirect; fall back to a Linux L2 bridge (br-n3) when the kernel
+# lacks cls_matchall/act_mirred. In both modes the kernel neither routes nor
+# answers ARP for the N3 address (tap3 owns the macvlan's MAC and N3 IP).
 wire_n3() {
   for _ in $(seq 1 120); do
     [[ -d /sys/class/net/vpp-n3 ]] && break
@@ -159,13 +160,20 @@ wire_n3() {
   done
   [[ -d /sys/class/net/vpp-n3 ]] || { log "ERROR: VPP did not create vpp-n3"; return 1; }
   ip link set vpp-n3 up
-  for pair in "$N3_IF vpp-n3" "vpp-n3 $N3_IF"; do
-    set -- $pair
-    tc qdisc replace dev "$1" clsact
-    tc filter replace dev "$1" ingress pref 1 matchall action mirred egress redirect dev "$2"
-  done
-  touch "$RUN_DIR/n3_wired"
-  log "N3: $N3_IF <-> vpp-n3 wired (tc mirred)"
+  if tc qdisc replace dev "$N3_IF" clsact 2>/dev/null \
+     && tc qdisc replace dev vpp-n3 clsact 2>/dev/null \
+     && tc filter replace dev "$N3_IF" ingress pref 1 matchall action mirred egress redirect dev vpp-n3 2>/dev/null \
+     && tc filter replace dev vpp-n3 ingress pref 1 matchall action mirred egress redirect dev "$N3_IF" 2>/dev/null; then
+    echo "tc" > "$RUN_DIR/n3_wired"
+    log "N3: $N3_IF <-> vpp-n3 wired (tc mirred)"
+  else
+    ip link show br-n3 >/dev/null 2>&1 || ip link add br-n3 type bridge
+    ip link set br-n3 up
+    ip link set "$N3_IF" master br-n3
+    ip link set vpp-n3 master br-n3
+    echo "bridge" > "$RUN_DIR/n3_wired"
+    log "N3: $N3_IF <-> vpp-n3 wired (L2 bridge br-n3)"
+  fi
 }
 wire_n3 &
 

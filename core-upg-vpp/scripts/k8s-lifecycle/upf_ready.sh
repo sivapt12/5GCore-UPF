@@ -45,8 +45,14 @@ done
 read -r n3_cidr _ < "$RUN_DIR/n3" 2>/dev/null || fail "$RUN_DIR/n3 missing"
 timeout 3 $VPPCTL show interface address tap3 2>/dev/null | grep -qF "$n3_cidr" || fail "tap3 has no N3 address $n3_cidr"
 [[ -f "$RUN_DIR/n3_wired" ]] || fail "n3-net <-> vpp-n3 not wired yet"
-tc filter show dev "$N3_IF" ingress 2>/dev/null | grep -q "redirect" || fail "tc redirect on $N3_IF missing"
-tc filter show dev vpp-n3 ingress 2>/dev/null | grep -q "redirect" || fail "tc redirect on vpp-n3 missing"
+n3_wire_mode=$(cat "$RUN_DIR/n3_wired" 2>/dev/null || echo "tc")
+if [[ "$n3_wire_mode" == "bridge" ]]; then
+  ip link show master br-n3 2>/dev/null | grep -q "$N3_IF" || fail "$N3_IF not enslaved to br-n3"
+  ip link show master br-n3 2>/dev/null | grep -q "vpp-n3" || fail "vpp-n3 not enslaved to br-n3"
+else
+  tc filter show dev "$N3_IF" ingress 2>/dev/null | grep -q "redirect" || fail "tc redirect on $N3_IF missing"
+  tc filter show dev vpp-n3 ingress 2>/dev/null | grep -q "redirect" || fail "tc redirect on vpp-n3 missing"
+fi
 [[ "$(cat "/sys/class/net/$N3_IF/operstate" 2>/dev/null)" =~ ^(up|unknown)$ ]] || fail "$N3_IF down"
 
 bufs=$(timeout 3 $VPPCTL show buffers 2>/dev/null | awk 'NR>1 && $0 ~ /default-numa/ {print $6}' | head -1)

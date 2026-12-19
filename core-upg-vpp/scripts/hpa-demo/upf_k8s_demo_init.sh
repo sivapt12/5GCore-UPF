@@ -12,14 +12,14 @@ N3_IP="192.168.72.${OCTET}"
 N4_IP="192.168.70.${OCTET}"
 N6_IP="192.168.73.${OCTET}"
 
-# Create real Linux dummy interfaces for n3-net, n4-net, n6-net so
-# upf_entrypoint.sh flushes their IPs and wires real tc mirred redirect
-# between n3-net and VPP's vpp-n3 tap interface.
-for pair in "n3-net:${N3_IP}/24" "n4-net:${N4_IP}/24" "n6-net:${N6_IP}/24"; do
-  ifc=${pair%%:*}
-  cidr=${pair#*:}
-  ip link show "$ifc" >/dev/null 2>&1 || ip link add "$ifc" type dummy
+# Create real Linux veth interfaces for n3-net, n4-net, n6-net so
+# upf_entrypoint.sh flushes their IPs and wires real L2 forwarding
+# (tc mirred or br-n3 bridge) between n3-net and VPP's vpp-n3 tap interface.
+for pair in "n3-net:n3-peer:${N3_IP}/24" "n4-net:n4-peer:${N4_IP}/24" "n6-net:n6-peer:${N6_IP}/24"; do
+  IFS=: read -r ifc peer cidr <<< "$pair"
+  ip link show "$ifc" >/dev/null 2>&1 || ip link add "$ifc" type veth peer name "$peer"
   ip addr replace "$cidr" dev "$ifc"
+  ip link set "$peer" up
   ip link set "$ifc" up
 done
 

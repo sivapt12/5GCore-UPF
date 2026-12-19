@@ -158,6 +158,7 @@ do_setup() {
       -e "s/periodSeconds: 300/periodSeconds: ${SCALE_DOWN_PERIOD}/" \
       "$PROD_HPA/upf-hpa.yaml" | k apply -f -
 
+  k -n "$NS" rollout restart deploy/upf-hpa deploy/smf-gnb-sim >/dev/null 2>&1 || true
   k -n "$NS" rollout status deploy/upf-hpa --timeout=120s
   k -n "$NS" rollout status deploy/smf-gnb-sim --timeout=120s
 
@@ -176,8 +177,16 @@ do_run() {
   say "Inspecting pod $pod0:"
   k -n "$NS" exec "$pod0" -c upf-dp -- /5gupf/scripts/k8s-lifecycle/upf_ready.sh
   k -n "$NS" exec "$pod0" -c upf-dp -- vppctl -s /run/vpp/cli.sock show hardware-interfaces brief
-  k -n "$NS" exec "$pod0" -c upf-dp -- tc filter show dev n3-net ingress
-  k -n "$NS" exec "$pod0" -c upf-dp -- tc filter show dev vpp-n3 ingress
+  k -n "$NS" exec "$pod0" -c upf-dp -- sh -c '
+    mode=$(cat /run/vpp/n3_wired)
+    echo "N3 L2 wiring mode: $mode"
+    if [ "$mode" = "bridge" ]; then
+      ip link show master br-n3
+    else
+      tc filter show dev n3-net ingress
+      tc filter show dev vpp-n3 ingress
+    fi
+  '
   say "External metric API response:"
   k get --raw '/apis/external.metrics.k8s.io/v1beta1/namespaces/upf/upf_scaling_signal?labelSelector=app%3Dupf-hpa' | jq .
 
