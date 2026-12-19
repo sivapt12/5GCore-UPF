@@ -173,7 +173,7 @@ do_run() {
 
   banner "Phase 1: Verify UPF readiness gating, N3 tap tc mirred, VPP interfaces & external metric"
   local pod0
-  pod0=$(k -n "$NS" get pods -l app=upf-hpa -o jsonpath='{.items[0].metadata.name}')
+  pod0=$(k -n "$NS" get pods -l app=upf-hpa -o json | jq -r '[.items[] | select(.metadata.deletionTimestamp == null and (.status.conditions[]? | select(.type=="Ready" and .status=="True")))][0].metadata.name')
   say "Inspecting pod $pod0:"
   k -n "$NS" exec "$pod0" -c upf-dp -- /5gupf/scripts/k8s-lifecycle/upf_ready.sh
   k -n "$NS" exec "$pod0" -c upf-dp -- vppctl -s /run/vpp/cli.sock show hardware-interfaces brief
