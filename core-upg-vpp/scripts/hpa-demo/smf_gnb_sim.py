@@ -170,28 +170,34 @@ class Sim:
             time.sleep(2.0)
 
     def traffic_loop(self):
-        tick = 0.2
+        tick = 0.1
+        accum = 0.0
         while True:
             t0 = time.monotonic()
             with self.lock:
                 pps = self.pps_per_session
                 items = list(self.sessions.items())
             if pps > 0 and items:
-                pkts_per_sess = max(1, int(round(pps * tick)))
-                for seid, sess in items:
-                    msg = json.dumps({"seid": seid, "pkts": pkts_per_sess, "ack": True}).encode("utf-8")
-                    try:
-                        self.gtpu_sock.sendto(msg, (sess["ip"], 2152))
-                        self.gtpu_sock.recvfrom(256)
-                        with self.lock:
-                            self.stats["packets_sent"] += pkts_per_sess
-                            self.stats["packets_acked"] += pkts_per_sess
-                    except OSError:
-                        with self.lock:
-                            self.stats["packets_sent"] += pkts_per_sess
-                            self.stats["packets_lost"] += pkts_per_sess
+                accum += pps * tick
+                pkts_per_sess = int(accum)
+                if pkts_per_sess >= 1:
+                    accum -= pkts_per_sess
+                    for seid, sess in items:
+                        msg = json.dumps({"seid": seid, "pkts": pkts_per_sess, "ack": True}).encode("utf-8")
+                        try:
+                            self.gtpu_sock.sendto(msg, (sess["ip"], 2152))
+                            self.gtpu_sock.recvfrom(256)
+                            with self.lock:
+                                self.stats["packets_sent"] += pkts_per_sess
+                                self.stats["packets_acked"] += pkts_per_sess
+                        except OSError:
+                            with self.lock:
+                                self.stats["packets_sent"] += pkts_per_sess
+                                self.stats["packets_lost"] += pkts_per_sess
+            else:
+                accum = 0.0
             elapsed = time.monotonic() - t0
-            time.sleep(max(0.02, tick - elapsed))
+            time.sleep(max(0.01, tick - elapsed))
 
     def set_load(self, mode, sessions, pps_per_session):
         with self.lock:
