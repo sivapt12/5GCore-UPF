@@ -1,0 +1,83 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: smf-gnb-sim
+  namespace: upf
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: smf-gnb-sim
+  namespace: upf
+rules:
+  - apiGroups: ["discovery.k8s.io"]
+    resources: ["endpointslices"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: smf-gnb-sim
+  namespace: upf
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: smf-gnb-sim
+subjects:
+  - kind: ServiceAccount
+    name: smf-gnb-sim
+    namespace: upf
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: smf-gnb-sim
+  namespace: upf
+spec:
+  selector:
+    app: smf-gnb-sim
+  ports:
+    - name: api
+      port: 8090
+      targetPort: 8090
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: smf-gnb-sim
+  namespace: upf
+  labels:
+    app: smf-gnb-sim
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: smf-gnb-sim
+  template:
+    metadata:
+      labels:
+        app: smf-gnb-sim
+    spec:
+      serviceAccountName: smf-gnb-sim
+      containers:
+        - name: sim
+          image: core-upg-vpp/upf-hpa-demo:dev
+          imagePullPolicy: IfNotPresent
+          command: ["python3", "/usr/local/bin/smf_gnb_sim.py"]
+          env:
+            - name: UPF_NAMESPACE
+              value: upf
+            - name: UPF_SERVICE
+              value: upf-hpa
+            - name: DRAIN_RELEASE_SECONDS
+              value: "6"
+          ports:
+            - name: api
+              containerPort: 8090
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi

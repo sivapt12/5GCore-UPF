@@ -1,0 +1,37 @@
+# Standalone SR-IOV Network Device Plugin ConfigMap for NVIDIA ConnectX-7
+# (PF 15b3:1021, VF 15b3:101e) in mlx5 bifurcated mode (mlx5_core + isRdma).
+# Use this instead of manifests/configMap.yaml when running the standalone
+# sriovdp-daemonset.yaml (without the SR-IOV Network Operator) together with
+# sriov/network-attachment-definitions.yaml and UPF_N4/N6_RESOURCE=intel.com/...
+# Only N4 (ens6f0np0) and N6 (ens6f1np1) are SR-IOV VFs; N3 uses n3-macvlan + tap3.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sriovdp-config-cx7-hpa
+  namespace: kube-system
+data:
+  config.json: |
+    {
+      "resourceList": [
+        {
+          "resourceName": "mlx_vf_n4_dpdk",
+          "selectors": {
+            "vendors": ["15b3"],
+            "devices": ["101e"],
+            "drivers": ["mlx5_core"],
+            "pfNames": ["ens6f0np0"],
+            "isRdma": true
+          }
+        },
+        {
+          "resourceName": "mlx_vf_n6_dpdk",
+          "selectors": {
+            "vendors": ["15b3"],
+            "devices": ["101e"],
+            "drivers": ["mlx5_core"],
+            "pfNames": ["ens6f1np1"],
+            "isRdma": true
+          }
+        }
+      ]
+    }

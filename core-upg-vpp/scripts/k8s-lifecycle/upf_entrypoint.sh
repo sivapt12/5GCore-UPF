@@ -21,6 +21,10 @@ set -euo pipefail
 SCRIPTS=${UPF_SCRIPTS:-/5gupf/scripts}
 LC_DIR="$SCRIPTS/k8s-lifecycle"
 RUN_DIR=${UPF_RUN_DIR:-/run/vpp}
+CONF_DIR=${UPF_CONF_DIR:-/etc}
+SYSFS_ROOT=${UPF_SYSFS_ROOT:-/sys}
+DEV_ROOT=${UPF_DEV_ROOT:-/dev}
+VPP_BIN=${UPF_VPP_BIN:-vpp}
 POD_ID=${UPF_POD_ID:-}
 N4_RESOURCE=${UPF_N4_RESOURCE:-openshift.io/mlx_vf_n4_dpdk}
 N6_RESOURCE=${UPF_N6_RESOURCE:-openshift.io/mlx_vf_n6_dpdk}
@@ -46,11 +50,11 @@ pci_for() {
 # (DPDK opens it through libibverbs); vfio-pci/uio would break the mlx5 PMD.
 check_mlx5_vf() {
   local pci=$1 drv rdma
-  drv=$(basename "$(readlink -f "/sys/bus/pci/devices/$pci/driver")" 2>/dev/null || true)
+  drv=$(basename "$(readlink -f "${SYSFS_ROOT}/bus/pci/devices/$pci/driver")" 2>/dev/null || true)
   [[ "$drv" == "mlx5_core" ]] || die "$pci bound to '${drv:-none}', expected mlx5_core (deviceType netdevice + isRdma)"
-  rdma=$(ls "/sys/bus/pci/devices/$pci/infiniband" 2>/dev/null | head -1 || true)
+  rdma=$(ls "${SYSFS_ROOT}/bus/pci/devices/$pci/infiniband" 2>/dev/null | head -1 || true)
   [[ -n "$rdma" ]] || die "$pci has no RDMA device (mlx5_ib loaded? isRdma: true? rdmaMode exclusive?)"
-  compgen -G "/dev/infiniband/uverbs*" >/dev/null || die "no /dev/infiniband/uverbs* in the pod (device plugin isRdma mount missing)"
+  compgen -G "${DEV_ROOT}/infiniband/uverbs*" >/dev/null || die "no ${DEV_ROOT}/infiniband/uverbs* in the pod (device plugin isRdma mount missing)"
   echo "$rdma"
 }
 
@@ -116,17 +120,23 @@ echo "$N3_CIDR $N3_MAC" > "$RUN_DIR/n3"
 
 # Same split as k8s_pod_app_launcher.py: first CPU = VPP main core, all
 # others are workers; each worker polls one N6 queue and one tap3 queue.
-CPUSET=$(cat /sys/fs/cgroup/cpuset.cpus.effective 2>/dev/null || cat /sys/fs/cgroup/cpuset/cpuset.effective_cpus)
+CPUSET=${UPF_CPUSET:-$(cat /sys/fs/cgroup/cpuset.cpus.effective 2>/dev/null || cat /sys/fs/cgroup/cpuset/cpuset.effective_cpus)}
 read -ra CPUS <<< "$(expand_cpus "$CPUSET")"
 (( ${#CPUS[@]} >= 2 )) || die "need >= 2 exclusive CPUs, got '${CPUSET}' (static CPU manager + Guaranteed QoS?)"
 MAIN_CORE=${CPUS[0]}
 WORKERS=$(join "${CPUS[@]:1}")
 echo $(( ${#CPUS[@]} - 1 )) > "$RUN_DIR/expected_workers"
 
-log "N3 tap3<-$N3_IF $N3_CIDR mac $N3_MAC | N4 $PCI_N4 ($RDMA_N4) $N4_CIDR | N6 $PCI_N6 ($RDMA_N6) $N6_CIDR | main=$MAIN_CORE workers=$WORKERS rx_mode=${UPF_RX_MODE:-polling} pmd_mgmt=${UPF_PMD_MGMT:-off}"
+DEFAULT_NODE_ID="vpp-upf.node.5gcn.mnc95.mcc208.3gppnetwork.org"
+if [[ -n "${POD_NAME:-}" ]]; then
+  DEFAULT_NODE_ID="${POD_NAME}.upf.node.5gcn.mnc95.mcc208.3gppnetwork.org"
+fi
+NODE_ID="${UPF_NODE_ID:-$DEFAULT_NODE_ID}"
 
-POD_ID="$POD_ID" PCI_N4="$PCI_N4" PCI_N6="$PCI_N6" MAIN_CORE="$MAIN_CORE" WORKERS="$WORKERS" \
-RX_MODE="${UPF_RX_MODE:-polling}" PMD_MGMT="${UPF_PMD_MGMT:-off}" NODE_ID="${UPF_NODE_ID:-}" \
+log "N3 tap3<-$N3_IF $N3_CIDR mac $N3_MAC | N4 $PCI_N4 ($RDMA_N4) $N4_CIDR | N6 $PCI_N6 ($RDMA_N6) $N6_CIDR | main=$MAIN_CORE workers=$WORKERS node_id=$NODE_ID rx_mode=${UPF_RX_MODE:-polling} pmd_mgmt=${UPF_PMD_MGMT:-off}"
+
+POD_ID="$POD_ID" UPF_CONF_DIR="$CONF_DIR" PCI_N4="$PCI_N4" PCI_N6="$PCI_N6" MAIN_CORE="$MAIN_CORE" WORKERS="$WORKERS" \
+RX_MODE="${UPF_RX_MODE:-polling}" PMD_MGMT="${UPF_PMD_MGMT:-off}" NODE_ID="$NODE_ID" \
 N3_CIDR="$N3_CIDR" N3_MAC="$N3_MAC" N3_GW="${UPF_N3_GW:-192.168.72.1}" \
 N4_CIDR="$N4_CIDR" N4_GW="${UPF_N4_GW:-192.168.70.1}" \
 N6_CIDR="$N6_CIDR" N6_GW="${UPF_N6_GW:-192.168.73.1}" \
@@ -135,7 +145,7 @@ N6_CIDR="$N6_CIDR" N6_GW="${UPF_N6_GW:-192.168.73.1}" \
 python3 "$LC_DIR/upf_ctl_api.py" &
 CTL_PID=$!
 
-vpp -c "/etc/startup${POD_ID}.conf" &
+"$VPP_BIN" -c "${CONF_DIR}/startup${POD_ID}.conf" &
 VPP_PID=$!
 log "VPP started pid=$VPP_PID; readiness gated by upf_ready.sh"
 

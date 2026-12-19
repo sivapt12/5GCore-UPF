@@ -16,10 +16,11 @@ if ! curl -fsS -m $((TIMEOUT + 15)) -X POST "$CTL/drain?wait=true&timeout=${TIME
   touch "$RUN_DIR/draining"
   end=$((SECONDS + TIMEOUT))
   while (( SECONDS < end )); do
-    n=$(vppctl -s "$RUN_DIR/cli${UPF_POD_ID:-}.sock" show upf session 2>/dev/null | grep -c "${UPF_SESSION_REGEX:-CP F-SEID}")
+    n=$(vppctl -s "$RUN_DIR/cli${UPF_POD_ID:-}.sock" show upf session 2>/dev/null | grep -c "${UPF_SESSION_REGEX:-CP F-SEID}" || true)
     (( n == 0 )) && break
     sleep 5
   done
 fi
 touch "$RUN_DIR/drained"
+echo "$(date -u '+%F %T') preStop: drain finished"
 exit 0

@@ -62,7 +62,7 @@ data:
 
     NODE = os.environ["NODE_NAME"]
     NAMESPACES = set(os.environ.get("NAMESPACES", "upf").split(","))
-    SOURCE = os.environ.get("SOURCE", "msr")
+    SOURCE = os.environ.get("SOURCE", "auto")
     PERIOD = float(os.environ.get("SAMPLE_SECONDS", "1"))
     STATE = os.environ.get("CPU_MANAGER_STATE", "/var/lib/kubelet/cpu_manager_state")
     SYS = os.environ.get("SYS_CPU", "/sys/devices/system/cpu")
@@ -111,9 +111,13 @@ data:
         return total
 
     def sample(cpu):
-        if SOURCE == "msr":
-            return msr(cpu, MSR_MPERF), msr(cpu, MSR_TSC)
-        return idle_us(cpu), time.monotonic() * 1e6
+        if SOURCE in ("msr", "auto"):
+            try:
+                return msr(cpu, MSR_MPERF), msr(cpu, MSR_TSC), "msr"
+            except OSError:
+                if SOURCE == "msr":
+                    raise
+        return idle_us(cpu), time.monotonic() * 1e6, "cpuidle"
 
     def loop():
         prev, amap, refreshed = {}, {}, 0.0
@@ -126,20 +130,20 @@ data:
                     print("mapping refresh failed:", e, flush=True)
             for cpu, owner in amap.items():
                 try:
-                    a, b = sample(cpu)
+                    a, b, src = sample(cpu)
                 except OSError as e:
                     print(f"cpu{cpu}: {e}", flush=True)
                     continue
                 now = time.monotonic()
-                if cpu in prev and prev[cpu][2] == owner:
-                    pa, pb, _, pt = prev[cpu]
+                if cpu in prev and prev[cpu][2] == owner and prev[cpu][4] == src:
+                    pa, pb, _, pt, _ = prev[cpu]
                     db = b - pb
                     if db > 0:
-                        frac = (a - pa) / db if SOURCE == "msr" else 1 - (a - pa) / db
+                        frac = (a - pa) / db if src == "msr" else 1 - (a - pa) / db
                         with lock:
-                            key = owner + (cpu,)
+                            key = owner + (cpu, src)
                             c0_seconds[key] = c0_seconds.get(key, 0.0) + min(max(frac, 0.0), 1.0) * (now - pt)
-                prev[cpu] = (a, b, owner, now)
+                prev[cpu] = (a, b, owner, now, src)
             with lock:
                 for key in [k for k in c0_seconds if amap.get(k[3]) != k[:3]]:
                     del c0_seconds[key]
@@ -153,9 +157,9 @@ data:
                 rows = sorted(c0_seconds.items())
             body = "# HELP upf_vcpu_c0_seconds_total Time the exclusive vCPU spent in C0.\n"
             body += "# TYPE upf_vcpu_c0_seconds_total counter\n"
-            for (ns, pod, ctr, cpu), v in rows:
+            for (ns, pod, ctr, cpu, src), v in rows:
                 body += (f'upf_vcpu_c0_seconds_total{{namespace="{ns}",pod="{pod}",container="{ctr}",'
-                         f'cpu="{cpu}",source="{SOURCE}"}} {v:.3f}\n')
+                         f'cpu="{cpu}",source="{src}"}} {v:.3f}\n')
             data = body.encode()
             self.send_response(200)
             self.send_header("Content-Type", "text/plain; version=0.0.4")
@@ -199,9 +203,9 @@ spec:
                   fieldPath: spec.nodeName
             - name: NAMESPACES
               value: upf
-            # msr (needs `modprobe msr` on the host) | cpuidle
+            # auto (try msr, fall back to cpuidle) | msr | cpuidle
             - name: SOURCE
-              value: msr
+              value: auto
             - name: SAMPLE_SECONDS
               value: "1"
           ports:
@@ -221,6 +225,9 @@ spec:
             - name: dev-cpu
               mountPath: /dev/cpu
               readOnly: true
+            - name: sys-cpu
+              mountPath: /sys/devices/system/cpu
+              readOnly: true
             - name: kubelet-state
               mountPath: /var/lib/kubelet/cpu_manager_state
               readOnly: true
@@ -231,6 +238,9 @@ spec:
         - name: dev-cpu
           hostPath:
             path: /dev/cpu
+        - name: sys-cpu
+          hostPath:
+            path: /sys/devices/system/cpu
         - name: kubelet-state
           hostPath:
             path: /var/lib/kubelet/cpu_manager_state

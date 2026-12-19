@@ -26,7 +26,7 @@ to the VPP busy-loop fraction.
 
 | Area | Finding | Evidence |
 |---|---|---|
-| Data-plane framework | FD.io **VPP 22.10** with Travelping **UPG-VPP v1.13.1** (`upf_plugin.so`), DPDK 22.07 built by VPP. AMD EPYC patches add PMD power-monitor (`pmd-mgmt monitor`, MWAITX), `empty-polls`, and an **mlx5 fix for spurious monitor wakeups** (`patches/dpdk/0005`) | `core-upg-vpp/build/Dockerfile`, `patches/` |
+| Data-plane framework | FD.io **VPP 24.02** (with `fpp-vpp` patches) and Travelping **UPG-VPP v2.0.0** (`upf_plugin.so`), DPDK 23.11 built by VPP. AMD EPYC patches add PMD power-monitor (`pmd-mgmt monitor`, MWAITX), `empty-polls`, and an **mlx5 fix for spurious monitor wakeups** (`patches/dpdk/0005`) | `core-upg-vpp/build/Dockerfile`, `patches/` |
 | NIC | **NVIDIA ConnectX-7** (PF `15b3:1021`, VF `15b3:101e`) on PFs `ens6f0np0` and `ens6f1np1`, driven by the **mlx5 bifurcated PMD** (`libibverbs-dev` in the image build). VPP patch 0003 skips UIO binding for `15b3:1021`. | `manifests/configMap.yaml`, `patches/vpp/0003-*` |
 | SR-IOV plumbing | Standalone SR-IOV device plugin (DaemonSet + ConfigMap), Multus NADs with host-local IPAM | `manifests/sriovdp-daemonset.yaml`, `manifests/sriov-crd.yaml` |
 | Interface layout | Bare-metal scripts: **N3 and N6 are DPDK VFs, N4 is a VPP tap** (`create tap ... host-if-name n4`). The target layout is different (section 3). | `scripts/vpp/vpp_upf_config.sh`, `generate_vpp_conf.sh` |
@@ -354,23 +354,25 @@ create a hot spot), with existing sessions always pinned.
 | `manifests/hpa-sriov/sriov/sriov-networks.yaml` | `SriovNetwork` n4/n6: trust on, spoofChk off, linkState enable, whereabouts |
 | `manifests/hpa-sriov/sriov/sriov-pool-config.yaml` | `SriovNetworkPoolConfig`: RDMA exclusive mode, maxUnavailable 1 |
 | `manifests/hpa-sriov/sriov/network-attachment-definitions.yaml` | `n3-macvlan` NAD (N3 tap path), plus n4/n6 NADs for the standalone device plugin |
+| `manifests/hpa-sriov/sriov/sriovdp-configmap.yaml` | Standalone SR-IOV device plugin ConfigMap for CX-7 N4/N6 (`mlx5_core` + `isRdma: true`) |
 | `manifests/hpa-sriov/node-tuning/kubelet-config.yaml` | CPU, topology and memory manager; kernel cmdline; NUMA-local hugepages; C-state requirements |
-| `manifests/hpa-sriov/upf-hpa-deployment.yaml` | `Deployment/upf-hpa`: n3/n4/n6 attachments, N4/N6 VF resources only, network-status volume, `UPF_RX_MODE`, probes, preStop, exporter sidecar, PDB |
+| `manifests/hpa-sriov/upf-hpa-deployment.yaml` | `Deployment/upf-hpa`, headless `Service/upf-hpa`, `ServiceAccount`/RBAC (`pod-deletion-cost`), n3/n4/n6 attachments, N4/N6 VF resources only, probes, preStop, exporter sidecar, PDB |
 | `manifests/hpa-sriov/upf-hpa.yaml` | HPA on the External `upf_scaling_signal` (target 1), min 2 / max 14, scaleUp 60s +1/60s, scaleDown 300s −1/300s |
 | `manifests/hpa-sriov/metrics/upf-scaling-rules.yaml` | **The 60% / 1% thresholds** and the C0 / signal recording rules (Prometheus Helm values) |
-| `manifests/hpa-sriov/metrics/upf-scaling-rules.test.yaml` | promtool unit tests: busy-loop hot pod, hardware C0 vs. polling, pmd-mgmt scale-out |
-| `manifests/hpa-sriov/metrics/upf-cstate-exporter.yaml` | Per-vCPU hardware C0 DaemonSet (MSR MPERF/TSC, cpuidle fallback) |
+| `manifests/hpa-sriov/metrics/upf-scaling-rules.test.yaml` | promtool unit tests: busy-loop hot pod, hardware C0 vs. polling, pmd-mgmt scale-out, hold band, draining exclusion, clamp_min |
+| `manifests/hpa-sriov/metrics/upf-cstate-exporter.yaml` | Per-vCPU hardware C0 DaemonSet (`SOURCE=auto`: MSR MPERF/TSC with automatic cpuidle fallback) |
 | `manifests/hpa-sriov/metrics/prometheus-adapter-rules.yaml` | External rules (signal) and custom rules (utilisation, PPS, sessions) |
 | `manifests/hpa-sriov/metrics/prometheus-scrape-config.yaml` | Scrape jobs: VPP exporter, SR-IOV exporter, C-state exporter |
 | `manifests/hpa-sriov/metrics/sriov-metrics-exporter.yaml` | SR-IOV Network Metrics Exporter DaemonSet |
 | `manifests/hpa-sriov/alternatives/keda-scaledobject.yaml` | KEDA on the same signal (metricType Value, threshold 1) |
 | `manifests/hpa-sriov/alternatives/upf-hpa-resource-cpu.yaml` | ContainerResource CPU HPA for adaptive/interrupt rx-mode |
 | `manifests/hpa-sriov/alternatives/sriov-node-policy-vfio-pci.yaml` | vfio-pci pool for non-mlx5 NICs only |
-| `scripts/k8s-lifecycle/upf_entrypoint.sh` | VF + mlx5/RDMA checks, addresses from network-status, CPU split, N3 tc wiring, VPP start |
+| `scripts/k8s-lifecycle/upf_entrypoint.sh` | VF + mlx5/RDMA checks, addresses from network-status, per-pod `UPF_NODE_ID`, CPU split, N3 tc wiring, VPP start |
 | `scripts/k8s-lifecycle/upf_k8s_vpp_conf.sh` | startup.conf + CLI for N3 tap / N4+N6 mlx5, rx-mode, pmd-mgmt, per-node counters |
-| `scripts/k8s-lifecycle/upf_ready.sh` | Readiness gate (section 6) |
-| `scripts/k8s-lifecycle/upf_ctl_api.py` | `/readyz`, `/drain`, `/metrics` (busy clocks, rx-mode, N3 tap and VF counters) |
+| `scripts/k8s-lifecycle/upf_ready.sh` | Readiness gate (section 6), including bidirectional N3 `tc mirred` check |
+| `scripts/k8s-lifecycle/upf_ctl_api.py` | `/readyz`, `/drain`, `/metrics` (busy clocks, rx-mode, N3 tap and VF counters), `pod-deletion-cost` annotation updates |
 | `scripts/k8s-lifecycle/upf_prestop_drain.sh`, `drain.d/10-upstream-deregister.sh` | preStop drain and upstream deregistration hooks |
+| `scripts/hpa-demo/` | Runnable Kubernetes demo (`demo.sh`) deploying the actual `core-upg-vpp` HPA stack, Prometheus rules, Adapter, and `k8s-lifecycle` scripts on kind or an existing cluster |
 
 ### Production rollout order
 

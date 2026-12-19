@@ -74,6 +74,45 @@ tests:
         values: '0x40'
       - series: 'upf_draining{namespace="ns4",app="upf-hpa",pod="b"}'
         values: '0x40'
+      # ns5 hold band: pod a has 1 vCPU at 5% and 1 at 0% (avg 2.5%, max vCPU 5%) -> hold (1)
+      - series: 'upf_worker_busy_clocks_total{namespace="ns5",app="upf-hpa",pod="a",thread="vpp_wk_0",cpu="9"}'
+        values: '0+0.2x40'
+      - series: 'upf_worker_busy_clocks_total{namespace="ns5",app="upf-hpa",pod="a",thread="vpp_wk_1",cpu="10"}'
+        values: '0+0x40'
+      - series: 'upf_worker_clocks_total{namespace="ns5",app="upf-hpa",pod="a",thread="vpp_wk_0",cpu="9"}'
+        values: '0+4x40'
+      - series: 'upf_worker_clocks_total{namespace="ns5",app="upf-hpa",pod="a",thread="vpp_wk_1",cpu="10"}'
+        values: '0+4x40'
+      - series: 'upf_c0_hw_valid{namespace="ns5",pod="a"}'
+        values: '0x40'
+      - series: 'upf_draining{namespace="ns5",app="upf-hpa",pod="a"}'
+        values: '0x40'
+      # ns6 draining hot pod excluded: pod a at 80% is draining, pod b is 0% -> scale in (0)
+      - series: 'upf_worker_busy_clocks_total{namespace="ns6",app="upf-hpa",pod="a",thread="vpp_wk_0",cpu="9"}'
+        values: '0+3.2x40'
+      - series: 'upf_worker_clocks_total{namespace="ns6",app="upf-hpa",pod="a",thread="vpp_wk_0",cpu="9"}'
+        values: '0+4x40'
+      - series: 'upf_worker_busy_clocks_total{namespace="ns6",app="upf-hpa",pod="b",thread="vpp_wk_0",cpu="17"}'
+        values: '0+0x40'
+      - series: 'upf_worker_clocks_total{namespace="ns6",app="upf-hpa",pod="b",thread="vpp_wk_0",cpu="17"}'
+        values: '0+4x40'
+      - series: 'upf_c0_hw_valid{namespace="ns6",pod="a"}'
+        values: '0x40'
+      - series: 'upf_c0_hw_valid{namespace="ns6",pod="b"}'
+        values: '0x40'
+      - series: 'upf_draining{namespace="ns6",app="upf-hpa",pod="a"}'
+        values: '1x40'
+      - series: 'upf_draining{namespace="ns6",app="upf-hpa",pod="b"}'
+        values: '0x40'
+      # ns7 just above 60% (62.5%) clamped to 1.15
+      - series: 'upf_worker_busy_clocks_total{namespace="ns7",app="upf-hpa",pod="a",thread="vpp_wk_0",cpu="9"}'
+        values: '0+2.5x40'
+      - series: 'upf_worker_clocks_total{namespace="ns7",app="upf-hpa",pod="a",thread="vpp_wk_0",cpu="9"}'
+        values: '0+4x40'
+      - series: 'upf_c0_hw_valid{namespace="ns7",pod="a"}'
+        values: '0x40'
+      - series: 'upf_draining{namespace="ns7",app="upf-hpa",pod="a"}'
+        values: '0x40'
     promql_expr_test:
       - expr: round(100 * upf:scaling_signal{namespace="ns1"})
         eval_time: 5m
@@ -100,3 +139,18 @@ tests:
         exp_samples:
           - labels: '{namespace="ns4",app="upf-hpa"}'
             value: 120
+      - expr: upf:scaling_signal{namespace="ns5"}
+        eval_time: 5m
+        exp_samples:
+          - labels: 'upf:scaling_signal{namespace="ns5",app="upf-hpa"}'
+            value: 1
+      - expr: upf:scaling_signal{namespace="ns6"}
+        eval_time: 5m
+        exp_samples:
+          - labels: 'upf:scaling_signal{namespace="ns6",app="upf-hpa"}'
+            value: 0
+      - expr: round(100 * upf:scaling_signal{namespace="ns7"})
+        eval_time: 5m
+        exp_samples:
+          - labels: '{namespace="ns7",app="upf-hpa"}'
+            value: 115
