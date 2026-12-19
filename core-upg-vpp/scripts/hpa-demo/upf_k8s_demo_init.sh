@@ -43,9 +43,9 @@ PCI_N4="0000:41:00.2"
 PCI_N6="0000:41:01.2"
 
 mkdir -p "${SYSFS}/bus/pci/drivers/mlx5_core" "${DEVFS}/infiniband"
-for pair in "${PCI_N4}:mlx5_0" "${PCI_N6}:mlx5_1"; do
-  pci=${pair%%:*}
-  rdma=${pair#*:}
+for pair in "${PCI_N4}|mlx5_0" "${PCI_N6}|mlx5_1"; do
+  pci=${pair%%|*}
+  rdma=${pair#*|}
   mkdir -p "${SYSFS}/bus/pci/devices/${pci}/infiniband/${rdma}/ports/1/hw_counters"
   ln -sfn "${SYSFS}/bus/pci/drivers/mlx5_core" "${SYSFS}/bus/pci/devices/${pci}/driver"
   echo "0" > "${SYSFS}/bus/pci/devices/${pci}/infiniband/${rdma}/ports/1/hw_counters/out_of_buffer"
