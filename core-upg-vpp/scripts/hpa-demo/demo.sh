@@ -147,8 +147,16 @@ do_setup() {
     --wait --timeout 180s
 
   say "Deploying core-upg-vpp UPF Deployment + Service + RBAC + smf-gnb-sim"
+  k -n "$NS" delete hpa upf-hpa --ignore-not-found >/dev/null 2>&1 || true
   sed "s#core-upg-vpp/upf-hpa-demo:dev#${IMAGE}#g" "$SCRIPT_DIR/manifests/upf-hpa-demo-deployment.yaml" | k apply -f -
   sed "s#core-upg-vpp/upf-hpa-demo:dev#${IMAGE}#g" "$SCRIPT_DIR/manifests/smf-gnb-sim.yaml" | k apply -f -
+
+  k -n "$NS" rollout restart deploy/upf-hpa deploy/smf-gnb-sim >/dev/null 2>&1 || true
+  k -n "$NS" rollout status deploy/upf-hpa --timeout=120s
+  k -n "$NS" rollout status deploy/smf-gnb-sim --timeout=120s
+
+  wait_until 120 5 "external.metrics.k8s.io/v1beta1 upf_scaling_signal available" bash -c \
+    "kubectl --context '$CTX' get --raw '/apis/external.metrics.k8s.io/v1beta1/namespaces/upf/upf_scaling_signal?labelSelector=app%3Dupf-hpa' 2>/dev/null | grep -q upf_scaling_signal"
 
   say "Applying production HorizontalPodAutoscaler (upf-hpa.yaml) with demo windows (max=${MAX_REPLICAS}, scaleUp=${SCALE_UP_WINDOW}s/+1/${SCALE_UP_PERIOD}s, scaleDown=${SCALE_DOWN_WINDOW}s/-1/${SCALE_DOWN_PERIOD}s)"
   sed -e "s/maxReplicas: 14/maxReplicas: ${MAX_REPLICAS}/" \
@@ -157,13 +165,6 @@ do_setup() {
       -e "s/stabilizationWindowSeconds: 300/stabilizationWindowSeconds: ${SCALE_DOWN_WINDOW}/" \
       -e "s/periodSeconds: 300/periodSeconds: ${SCALE_DOWN_PERIOD}/" \
       "$PROD_HPA/upf-hpa.yaml" | k apply -f -
-
-  k -n "$NS" rollout restart deploy/upf-hpa deploy/smf-gnb-sim >/dev/null 2>&1 || true
-  k -n "$NS" rollout status deploy/upf-hpa --timeout=120s
-  k -n "$NS" rollout status deploy/smf-gnb-sim --timeout=120s
-
-  wait_until 120 5 "external.metrics.k8s.io/v1beta1 upf_scaling_signal available" bash -c \
-    "kubectl --context '$CTX' get --raw '/apis/external.metrics.k8s.io/v1beta1/namespaces/upf/upf_scaling_signal?labelSelector=app%3Dupf-hpa' 2>/dev/null | grep -q upf_scaling_signal"
 }
 
 do_run() {
